@@ -3,7 +3,9 @@
 ASUS ROG Flow X13 with AMD iGPU + NVIDIA dGPU (supergfxctl `AsusMuxDgpu` mode).
 
 Internal display: `eDP` (Integrated mode) or `DP-0` (Mux/DGPU mode) — 1920x1200 @ 120Hz
-External display: `DisplayPort-1-1` — 2560x1440 @ 144Hz
+External display: `DisplayPort-1` (the name follows the port/topology — it was
+`DisplayPort-1-1` behind the old dock and is `DisplayPort-1` behind the USB-C KVM,
+so the plugin detects it dynamically) — 2560x1440 @ 144Hz
 
 ## Display plugin (dotfilesd)
 
@@ -19,6 +21,22 @@ dotfilesctl display autorandr-trigger        # udev hotplug handler
 
 The plugin dynamically detects which display is internal (eDP vs DP-0 depending on
 GPU mode), so it works correctly in both Integrated and AsusMuxDgpu modes.
+
+### Refresh rate
+
+`xrandr --auto` selects the EDID **preferred** timing, and the MSI MAG322CQR
+declares 2560x1440@60 as preferred even though it does 144 Hz. So the plugin
+pins the external output to the **highest rate offered at its active resolution**
+after every layout switch, every hotplug and at boot (`applyMaxRefresh` in
+`main.go`), and reports it in the message:
+
+```
+Switched to external only (2560x1440@143.86Hz)
+```
+
+Without it, `--auto` silently left the desk at 60 Hz on every switch/hotplug.
+`LAPTOP_ONLY` skips it — the internal panel's preferred mode (120 Hz) is already
+its maximum, and touching a disabled output would turn it back on.
 
 ## Scripts (thin wrappers)
 

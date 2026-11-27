@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -109,6 +110,124 @@ func (s *displayService) parseXrandrOutput(ctx context.Context) (string, string,
 	}
 
 	return internal, external, outputs, nil
+}
+
+// modeLine is one resolution line from the `xrandr` block of a single output:
+//
+//	2560x1440     59.95 + 143.86*  120.00
+type modeLine struct {
+	Resolution string
+	Rates      []float64
+	Current    float64
+}
+
+// outputModes parses the mode lines of one output, resolving which rate is
+// currently active (xrandr marks it with `*`).
+func (s *displayService) outputModes(ctx context.Context, output string) ([]modeLine, error) {
+	pc := plugin.ExtractContext(ctx)
+	if pc == nil {
+		return nil, fmt.Errorf("no plugin context")
+	}
+
+	result, err := pc.Exec("DISPLAY=:0 xrandr 2>/dev/null")
+	if err != nil {
+		return nil, fmt.Errorf("xrandr failed: %w", err)
+	}
+
+	var modes []modeLine
+	inBlock := false
+	for _, raw := range strings.Split(result.Stdout, "\n") {
+		fields := strings.Fields(raw)
+		if len(fields) >= 2 && (fields[1] == "connected" || fields[1] == "disconnected") {
+			inBlock = fields[0] == output && fields[1] == "connected"
+			continue
+		}
+		if !inBlock || len(fields) < 2 {
+			continue
+		}
+
+		// Mode lines start with the resolution, e.g. "2560x1440".
+		res := fields[0]
+		if !strings.Contains(res, "x") || res[0] < '0' || res[0] > '9' {
+			continue
+		}
+
+		m := modeLine{Resolution: res}
+		for _, tok := range fields[1:] {
+			current := strings.Contains(tok, "*")
+			clean := strings.TrimRight(tok, "*+")
+			// Interlaced modes carry an "i" suffix.
+			clean = strings.TrimSuffix(clean, "i")
+			rate, perr := strconv.ParseFloat(clean, 64)
+			if perr != nil {
+				continue
+			}
+			m.Rates = append(m.Rates, rate)
+			if current {
+				m.Current = rate
+			}
+		}
+		modes = append(modes, m)
+	}
+
+	return modes, nil
+}
+
+// applyMaxRefresh pins output to the highest refresh rate advertised for its
+// active resolution and returns a short "2560x1440@143.86Hz" note.
+//
+// `xrandr --auto` picks the EDID *preferred* timing, which on a 144 Hz gaming
+// monitor is almost always its 60 Hz one, so every layout switch (and every
+// hotplug) used to silently drop the external display back to 60 Hz even
+// though `.docs/displays.md` promises it runs at 144. Doing it here keeps the
+// rofi menu, `auto-external` and the udev hotplug trigger consistent.
+func (s *displayService) applyMaxRefresh(ctx context.Context, output string) string {
+	if output == "" {
+		return ""
+	}
+
+	modes, err := s.outputModes(ctx, output)
+	if err != nil {
+		return ""
+	}
+
+	var active *modeLine
+	for i := range modes {
+		if modes[i].Current > 0 {
+			active = &modes[i]
+			break
+		}
+	}
+	if active == nil {
+		return ""
+	}
+
+	best := active.Current
+	for _, r := range active.Rates {
+		if r > best {
+			best = r
+		}
+	}
+	// Half a hertz of slack so 59.95/60.00 EDID rounding never causes a
+	// pointless modeset.
+	if best <= active.Current+0.5 {
+		return fmt.Sprintf("%s@%.2fHz", active.Resolution, active.Current)
+	}
+
+	pc := plugin.ExtractContext(ctx)
+	if pc == nil {
+		return ""
+	}
+
+	cmd := fmt.Sprintf("DISPLAY=:0 xrandr --output %s --mode %s --rate %.2f", output, active.Resolution, best)
+	res, err := pc.Exec(cmd)
+	if err != nil || res.ExitCode != 0 {
+		pc.Log().Warn("Display.applyMaxRefresh", "output", output, "cmd", cmd, "err", fmt.Sprint(err), "exit", res.ExitCode)
+		return ""
+	}
+
+	pc.Log().Info("Display.applyMaxRefresh", "output", output, "resolution", active.Resolution, "rate", best, "was", active.Current)
+	return fmt.Sprintf("%s@%.2fHz", active.Resolution, best)
 }
 
 func (s *displayService) GetOutputs(ctx context.Context, req *connect.Request[pb.GetOutputsRequest]) (*connect.Response[pb.GetOutputsResponse], error) {
@@ -256,6 +375,14 @@ func (s *displayService) SetLayout(ctx context.Context, req *connect.Request[pb.
 		return connect.NewResponse(&pb.SetLayoutResponse{Success: false, Message: errMsg}), nil
 	}
 
+	// xrandr --auto lands on the EDID preferred timing, so pin the external
+	// display to the highest rate it offers at that resolution.
+	if layout != pb.DisplayLayout_DISPLAY_LAYOUT_LAPTOP_ONLY {
+		if note := s.applyMaxRefresh(ctx, external); note != "" {
+			msg = fmt.Sprintf("%s (%s)", msg, note)
+		}
+	}
+
 	if pc != nil && pc.RenderOutput() {
 		fmt.Fprintln(pc.Stdout(), msg)
 	}
@@ -320,6 +447,9 @@ func (s *displayService) AutoExternal(ctx context.Context, req *connect.Request[
 	}
 
 	msg := fmt.Sprintf("Auto-switched to external only: %s", external)
+	if note := s.applyMaxRefresh(ctx, external); note != "" {
+		msg = fmt.Sprintf("%s (%s)", msg, note)
+	}
 	if pc != nil && pc.RenderOutput() {
 		fmt.Fprintln(pc.Stdout(), msg)
 	}
@@ -377,6 +507,9 @@ func (s *displayService) AutorandrTrigger(ctx context.Context, req *connect.Requ
 			}), nil
 		}
 		msg := fmt.Sprintf("External plugged in: switched to %s only", external)
+		if note := s.applyMaxRefresh(ctx, external); note != "" {
+			msg = fmt.Sprintf("%s (%s)", msg, note)
+		}
 		if pc != nil && pc.RenderOutput() {
 			fmt.Fprintln(pc.Stdout(), msg)
 		}
