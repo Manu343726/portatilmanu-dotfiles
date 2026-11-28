@@ -105,6 +105,67 @@ mesa y Qt; y el cambio de autologin solo se aplica al cerrar sesión).
 - **Llavero GNOME**: hoy LightDM loguea con autologin y `gkr-pam` no puede
   desbloquear el keyring; al pedir contraseña en el greeter se desbloquea solo.
 
+## Panel en el monitor externo (Wayland)
+
+Síntoma (2026-11-28): con `DP-2` como primario (`priority 1`) y `eDP-1` apagada,
+al abrir la tapa se enciende la interna y **la barra se va a la pantalla del
+portátil**.
+
+Causa: el panel de Plasma se coloca por **índice de pantalla** (`lastScreen=0` en
+`[Containments][2]`, = pantalla primaria). Plasma 6.8 **no** soporta pin por
+conector: `screenConnector` no existe en el binario (`strings` en `plasmashell`
+da `lastScreen` y nada de `screenConnector`), y el `screen` del scripting es un
+`int`, no el nombre del conector (`Cannot assign QString to int`). Además, KWin
+da `priority 1` al output que acaba de aparecer, así que la interna le roba el
+primario al externo:
+
+```
+justo tras encender eDP-1:  DP-2 priority=2   eDP-1 priority=1   <-- el panel salta
+```
+
+Arreglo: devolver la prioridad al externo. `kscreen-doctor` no documenta
+`priority`, pero **sí funciona** (`kscreen-doctor output.DP-2.priority.1`), y KWin
+la recuerda para ese output, así que la siguiente vez que se enciende `eDP-1`
+vuelve ya con `priority 2` y el panel no se mueve.
+
+- Refuerzo: `~/.local/bin/display-primary-guard` +
+  `~/.config/systemd/user/display-primary-guard.service` (habilitado en
+  `graphical-session.target`). Vigila el estado de la tapa (lectura barata de
+  `/proc/acpi/button/lid/*/state`) y, al abrirse con el externo conectado,
+  reaplica `output.DP-2.priority.1 output.eDP-1.priority.2`. Solo actúa en
+  sesión KDE; en i3 el plugin `display` ya fuerza externo-only con xrandr.
+
+Comprobar: `kscreen-doctor -j | python3 -c 'import json,sys; [print(o["name"],o["priority"],o["enabled"]) for o in json.load(sys.stdin)["outputs"]]'`
+→ `DP-2 1 True`, `eDP-1 2 True/False`. Si algún día se quiere la interna como
+primaria a propósito, se cambia y el guard no insiste hasta el siguiente ciclo
+de tapa.
+
+## Perfiles de energía (equivalente al `$mod+Ctrl+p` de i3)
+
+TLP sigue siendo la única fuente de verdad; `power-profiles-daemon` **no** está
+instalado, así que Plasma no ofrece su propio selector de perfiles y
+`platform_profile` lo escribe TLP (`tlpctl` → `tlp-pd` por D-Bus, sin root).
+
+- `~/.local/bin/power-profile` ahora detecta la sesión: en KDE usa
+  `zenity --list` (rofi es X11 y no encaja en Wayland) y en i3 sigue con el
+  dmenu Monokai de siempre. Mismo comando en los dos mundos.
+- Atajo `Meta+Ctrl+P`: `~/.local/share/applications/power-profile.desktop`
+  (`X-KDE-GlobalAccel-CommandShortcut=true`) + entrada en
+  `~/.config/kglobalshortcutsrc`:
+
+  ```ini
+  [services][power-profile.desktop]
+  _k_friendly_name=Power Profile
+  _launch=Meta+Ctrl+P,Meta+Ctrl+P,Power Profile
+  ```
+
+  En Plasma 6 el `org.kde.kglobalaccel` lo sirve `kwin_wayland` y los command
+  shortcuts nuevos **solo se registran al reiniciar el compositor o al volver a
+  entrar** (reiniciar `kwin_wayland` = cerrar la sesión). Por eso el atajo
+  aparece tras el siguiente login; alternativa inmediata sin cerrar sesión:
+  KRunner (`Alt+Espacio`) → `power-profile`.
+- Ver el perfil actual en cualquier momento: `tlpctl get`.
+
 ## Reversión
 
 - Restaurar el `lightdm.conf` original (backup en `/tmp/opencode/lightdm.conf.bak`,

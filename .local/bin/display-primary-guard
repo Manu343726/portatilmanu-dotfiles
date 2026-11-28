@@ -1,0 +1,32 @@
+#!/usr/bin/env zsh
+# Keeps the external monitor as the primary output when the laptop lid opens.
+#
+# Plasma puts its panel on the primary screen (panel containment lastScreen=0)
+# and KWin hands priority 1 to whichever output just appeared — so opening the
+# lid can make eDP-1 primary and drag the panel to the laptop screen. Plasma
+# 6.8 has no panel-to-connector pinning (no screenConnector support), so the
+# fix is to hand the priority back to the external output.
+#
+# KWin remembers the explicit priority, so this is usually a no-op; it is the
+# safety net for arrangements where the internal panel comes back as primary.
+# Only runs in a Plasma (Wayland) session: under i3 the dotfilesd display plugin
+# already handles external-only via xrandr.
+[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || exit 0
+
+EXT=DP-2    # external monitor
+INT=eDP-1   # built-in panel
+
+prev=""
+while true; do
+	state=$(awk '{print $2}' /proc/acpi/button/lid/*/state 2>/dev/null | head -1)
+	if [[ "$state" == "open" && "$prev" != "open" ]]; then
+		# Let KWin finish applying the new output before looking at the layout.
+		sleep 2
+		if kscreen-doctor -j 2>/dev/null | grep -q "\"name\": \"$EXT\"" &&
+			kscreen-doctor -j 2>/dev/null | sed -n "/\"name\": \"$EXT\"/,/}/p" | grep -q '"enabled": true'; then
+			kscreen-doctor "output.$EXT.priority.1" "output.$INT.priority.2" >/dev/null 2>&1
+		fi
+	fi
+	prev=$state
+	sleep 2
+done

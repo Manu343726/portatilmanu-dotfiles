@@ -1,5 +1,18 @@
 #!/usr/bin/env zsh
+# TLP power profile picker.
+#   i3 (X11)     -> rofi dmenu with the Monokai theme
+#   Plasma (KDE) -> zenity list: rofi is X11-only and looks alien over Wayland
+set -u
 profiles=("performance" "balanced" "power-saver")
 current=$(tlpctl get 2>/dev/null)
-choice=$(printf '%s\n' "${profiles[@]}" | rofi -dmenu -p "Power Profile" -mesg "Current: $current" -l 3 -theme /home/manu343726/.config/rofi/monokai.rasi)
+
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* || -n "${WAYLAND_DISPLAY:-}" ]]; then
+	choice=$(printf '%s\n' "${profiles[@]}" | zenity --list \
+		--title="Power Profile" \
+		--text="Current profile: $current" \
+		--column="Profile" --width=280 --height=230 2>/dev/null)
+else
+	choice=$(printf '%s\n' "${profiles[@]}" | rofi -dmenu -p "Power Profile" -mesg "Current: $current" -l 3 -theme /home/manu343726/.config/rofi/monokai.rasi)
+fi
+
 [[ -n "$choice" ]] && tlpctl set "$choice" && notify-send "Power Profile" "$choice"

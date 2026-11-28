@@ -128,3 +128,16 @@
 *.local/bin/*
 !/.local/bin/power-profile
 !/.local/bin/moonlight
+
+# Plasma: keep the external monitor primary + power profile shortcut
+!/.local/bin/display-primary-guard
+!/.config/systemd/
+/.config/systemd/*
+!/.config/systemd/user/
+/.config/systemd/user/*
+!/.config/systemd/user/display-primary-guard.service
+!/.local/share/
+/.local/share/*
+!/.local/share/applications/
+/.local/share/applications/*
+!/.local/share/applications/power-profile.desktop

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Power Profile
+Comment=Switch the TLP power profile (performance, balanced, power-saver)
+Exec=/home/manu343726/.local/bin/power-profile
+Icon=preferences-system-power-management
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true
