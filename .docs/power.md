@@ -114,7 +114,30 @@ systemctl restart supergfxd  # after editing /etc/supergfxd.conf
 supergfxctl -g               # verify current mode
 ```
 
-## Related
+## Perfiles TLP por fuente (default: ahorro)
+
+`/etc/tlp.d/profiles.conf` declara el perfil por fuente. Desde **2026-11-28**
+ambas fuentes usan `power-saver`:
+
+```
+TLP_PROFILE_AC=SAV     # plugged in  -> power-saver (default; raise by hand for heavy work)
+TLP_PROFILE_BAT=SAV    # on battery  -> power-saver
+```
+
+El portátil es un cliente fino (juego por streaming desde PCGORDO, compilación
+en el homelab), así que el consumo en reposo importa más que la CPU local. El
+conjunto `PRF` (performance: `boost=1`, tope 4785000, governor `performance`,
+`PLATFORM_PROFILE_ON_AC=performance`) sigue configurado para subirlo a mano:
+
+```bash
+tlpctl set performance     # sin root (tlp-pd por D-Bus); vuelve a SAV en el próximo ciclo de corriente
+```
+
+En KDE: `Meta+Ctrl+P` (o KRunner → `power-profile`). En i3: `$mod+Ctrl+p`.
+Verificación: `tlpctl get` y `cat /sys/firmware/acpi/platform_profile`
+(`quiet` en SAV, `performance` en PRF).
+
+## Relacionado
 
 - TLP power profiles and CPU tuning live in `/etc/tlp.d/profiles.conf` — see
   `AGENTS.md` rule 11.

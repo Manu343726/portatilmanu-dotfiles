@@ -166,6 +166,32 @@ instalado, así que Plasma no ofrece su propio selector de perfiles y
   KRunner (`Alt+Espacio`) → `power-profile`.
 - Ver el perfil actual en cualquier momento: `tlpctl get`.
 
+## Sudo del daemon en Plasma (2026-11-28)
+
+Tras el cambio a Plasma, **todos** los `exec_run(sudo=true)` devolvían
+`password prompt failed: authentication cancelled` sin mostrar ningún diálogo.
+
+Causa: `~/.config/systemd/user/dotfilesd.service` fijaba a mano, para la sesión
+X11 de i3:
+
+```
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=%h/.Xauthority
+```
+
+En Plasma/Wayland la sesión es `DISPLAY=:1`, `WAYLAND_DISPLAY=wayland-1` y
+`XAUTHORITY=/run/user/1000/xauth_*`, así que el `zenity` del daemon no podía
+conectar con ninguna pantalla y salía con error al instante (de ahí
+"cancelled", no un timeout).
+
+Arreglo: se quitan esas dos líneas y el daemon hereda el entorno del gestor de
+usuario (`After=plasma-plasmashell.service` para que el entorno ya esté
+importado). Para i3, `~/.xprofile` ejecuta
+`systemctl --user import-environment DISPLAY XAUTHORITY`.
+
+Comprobar: `tr '\0' '\n' < /proc/$(systemctl --user show dotfilesd -p MainPID --value)/environ | grep -E 'DISPLAY|XAUTHORITY'`
+debe coincidir con `systemctl --user show-environment`.
+
 ## Reversión
 
 - Restaurar el `lightdm.conf` original (backup en `/tmp/opencode/lightdm.conf.bak`,

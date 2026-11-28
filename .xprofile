@@ -1,1 +1,8 @@
 export TERMINAL=kitty
+
+# Publish the X display to the systemd user manager so user services (dotfilesd,
+# and anything that spawns a GUI dialog such as the zenity sudo askpass) inherit
+# it. Plasma does this itself; i3 needs it spelled out.
+if command -v systemctl >/dev/null; then
+    systemctl --user import-environment DISPLAY XAUTHORITY 2>/dev/null
+fi
