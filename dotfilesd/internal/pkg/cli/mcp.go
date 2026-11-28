@@ -430,6 +430,21 @@ type mcpClientCaps struct {
 
 var clientCaps mcpClientCaps
 
+// mcpAppsSudoTimeout bounds how long the MCP Apps webview gets to deliver the
+// sudo password before the bridge gives up and lets the daemon ask for it
+// itself (terminal, its own GUI dialog, or elicitation). Some clients
+// advertise the MCP Apps UI extension but never render the webview — opencode
+// does — so an unbounded wait makes exec_run(sudo=true) look like a hang.
+// Set DOTFILESD_MCP_APPS_TIMEOUT=0 to skip the webview path entirely.
+func mcpAppsSudoTimeout() time.Duration {
+	if v := os.Getenv("DOTFILESD_MCP_APPS_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			return d
+		}
+	}
+	return 10 * time.Second
+}
+
 func init() {
 	// Periodically sweep expired pending sudo requests.
 	go func() {
@@ -801,12 +816,16 @@ func callTool(clients *Clients, id json.RawMessage, name string, args json.RawMe
 		// 1. Send a ui/notifications/tool-input notification so VS Code shows
 		//    the webview with the password form.
 		// 2. Block on a channel waiting for the password from the webview
-		//    (via _sudo_submit_password).
+		//    (via _sudo_submit_password), for a bounded time.
 		// 3. Execute sudo via SudoExec RPC.
 		// 4. Return the result — this becomes the tools/call response, which
 		//    VS Code forwards as tool-result to the webview AND returns to
 		//    the agent as the tool call result.
-		if p.Sudo && clientCaps.hasMcpApps {
+		// When the webview never answers (a client that advertises the UI
+		// extension but does not render it — opencode does exactly that) the
+		// request is dropped and the call falls through to the daemon's own
+		// authentication path below, instead of hanging the tool call.
+		if timeout := mcpAppsSudoTimeout(); p.Sudo && clientCaps.hasMcpApps && timeout > 0 {
 			requestID := generateRequestID()
 			passwordCh := make(chan string, 1)
 			pending := &pendingSudoRequest{
@@ -830,55 +849,61 @@ func callTool(clients *Clients, id json.RawMessage, name string, args json.RawMe
 				},
 			})
 
-			// Block until password arrives or timeout (5 min).
+			// Block until the webview delivers the password. The wait is
+			// bounded: a client that advertises the MCP Apps UI extension
+			// without rendering it (opencode does) would otherwise block the
+			// tool call for five minutes with nothing on screen.
 			var password string
 			select {
 			case password = <-passwordCh:
 				pendingRequests.Delete(requestID)
-			case <-time.After(5 * time.Minute):
+			case <-time.After(timeout):
 				pendingRequests.Delete(requestID)
-				return mcpErr(id, -32602, "sudo password request timed out")
+				slog.Warn("MCP Apps webview did not deliver the sudo password; falling back to daemon authentication",
+					"client", clientCaps.clientName, "timeout", timeout.String())
 			}
 
-			// Encrypt the password with the negotiated key if available.
-			encPwd := []byte(password)
-			keyID := ""
-			ciphertext, kid, encErr := encryptForDaemon(encPwd, "sudo")
-			if encErr == nil && kid != "" {
-				encPwd = nil // don't send plaintext
-				keyID = kid
-			}
+			if password != "" {
+				// Encrypt the password with the negotiated key if available.
+				encPwd := []byte(password)
+				keyID := ""
+				ciphertext, kid, encErr := encryptForDaemon(encPwd, "sudo")
+				if encErr == nil && kid != "" {
+					encPwd = nil // don't send plaintext
+					keyID = kid
+				}
 
-			resp, err := clients.Exec.SudoExec(context.Background(), connect.NewRequest(&dotfilesdv1.SudoExecRequest{
-				Command:            p.Command,
-				Password:           password,
-				KeyId:              keyID,
-				EncryptedPassword:  ciphertext,
-				SudoTimeoutSeconds: p.SudoTimeoutSeconds,
-			}))
-			if len(encPwd) > 0 {
-				zeroBytes(encPwd)
+				resp, err := clients.Exec.SudoExec(context.Background(), connect.NewRequest(&dotfilesdv1.SudoExecRequest{
+					Command:            p.Command,
+					Password:           password,
+					KeyId:              keyID,
+					EncryptedPassword:  ciphertext,
+					SudoTimeoutSeconds: p.SudoTimeoutSeconds,
+				}))
+				if len(encPwd) > 0 {
+					zeroBytes(encPwd)
+				}
+				if err != nil {
+					return mcpErr(id, -32603, fmt.Sprintf("sudo exec failed: %v", err))
+				}
+				result := resp.Msg.GetResult()
+				if result == nil {
+					return mcpErr(id, -32603, "unexpected response from daemon")
+				}
+				text := result.Stdout
+				if result.Stderr != "" {
+					text += "\nstderr:\n" + result.Stderr
+				}
+				return mcpResp(id, map[string]any{
+					"content": []map[string]any{{"type": "text", "text": text}},
+					"isError": result.ExitCode != 0,
+				})
 			}
-			if err != nil {
-				return mcpErr(id, -32603, fmt.Sprintf("sudo exec failed: %v", err))
-			}
-			result := resp.Msg.GetResult()
-			if result == nil {
-				return mcpErr(id, -32603, "unexpected response from daemon")
-			}
-			text := result.Stdout
-			if result.Stderr != "" {
-				text += "\nstderr:\n" + result.Stderr
-			}
-			return mcpResp(id, map[string]any{
-				"content": []map[string]any{{"type": "text", "text": text}},
-				"isError": result.ExitCode != 0,
-			})
 		}
 
-		// Non-sudo or no MCP Apps: use normal Exec RPC.
-		// For sudo without MCP Apps, the daemon will use the session
-		// callback URL to prompt for the password via elicitation feedback.
+		// Non-sudo, no MCP Apps, or the webview timed out: use the normal Exec
+		// RPC. For sudo, the daemon picks the first interactive method the
+		// session supports (terminal, its own GUI dialog, or elicitation).
 		req := connect.NewRequest(&dotfilesdv1.ExecRequest{
 			Command:            p.Command,
 			Sudo:               p.Sudo,

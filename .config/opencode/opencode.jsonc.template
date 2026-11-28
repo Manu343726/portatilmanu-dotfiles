@@ -4,7 +4,10 @@
     "dotfilesd": {
       "type": "local",
       "command": ["dotfilesctl", "mcp"],
-      "enabled": true
+      "enabled": true,
+      "environment": {
+        "DOTFILESD_MCP_APPS_TIMEOUT": "0"
+      }
     },
     "github": {
       "type": "remote",

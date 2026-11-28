@@ -95,6 +95,16 @@ The elicitation wait is bounded (default 30s, override with
 `DOTFILESD_ELICITATION_TIMEOUT`) and a session that hit an unresponsive
 elicitation marks it unavailable, so the timeout is only paid once per session.
 
+Clients that advertise **MCP Apps** (`extensions.io.modelcontextprotocol/ui`)
+get an in-client webview with the password form instead. That wait is bounded
+too (default 10s, `DOTFILESD_MCP_APPS_TIMEOUT`; `0` disables the webview path
+entirely). Without the bound, a client that advertises the extension but never
+renders the webview — opencode does — leaves `exec_run(sudo=true)` blocked for
+five minutes with nothing on screen. On timeout the pending request is dropped
+and the call falls through to the daemon channels above, so the dialog appears
+instead of a hang. opencode sets `DOTFILESD_MCP_APPS_TIMEOUT=0` in
+`~/.config/opencode/opencode.jsonc.template` for instant behaviour.
+
 While the cache is alive, later sudo calls in the same session reuse the
 password via `sudo -S` without prompting, and each successful use **slides**
 the TTL. It defaults to **5 minutes**, configured with `sudo.timeout` in
