@@ -71,6 +71,11 @@
 /.config/flameshot/*
 !/.config/flameshot/flameshot.ini
 
+# Thunderbird autostart: arranca oculto en la bandeja. See .docs/thunderbird.md.
+!/.config/autostart/
+/.config/autostart/*
+!/.config/autostart/thunderbird.desktop
+
 # Bluetooth audio tuning (SMSL AD18): forces SBC and keeps the A2DP node awake.
 # See .docs/bluetooth-audio.md for the whole story.
 !/.config/wireplumber/

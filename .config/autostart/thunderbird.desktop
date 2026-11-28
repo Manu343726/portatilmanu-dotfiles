@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Thunderbird
+GenericName=Mail Client
+Comment=Cliente de correo
+Exec=thunderbird
+Icon=org.mozilla.Thunderbird
+Terminal=false
+Categories=Network;Email;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel

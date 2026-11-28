@@ -296,6 +296,12 @@ exec --no-startup-id xfce4-power-manager
 exec --no-startup-id pamac-tray
 exec --no-startup-id clipit
 exec --no-startup-id blueman-applet
+# Thunderbird vive en la bandeja (mail.closeToTray) y arranca oculto
+# (mail.closeToTray.startInTray). snixembed traduce sus StatusNotifierItem a
+# XEmbed para el systray de i3bar, que no habla StatusNotifier; en Plasma no
+# arranca porque plasmashell ya es watcher/host, y eso es esperado.
+exec --no-startup-id snixembed --fork
+exec --no-startup-id pgrep -x thunderbird >/dev/null || thunderbird
 exec_always --no-startup-id setxkbmap -layout us,es -option grp:alt_shift_toggle
 exec_always --no-startup-id sbxkb
 exec --no-startup-id start_conky_maia
@@ -346,7 +352,7 @@ bar {
 	position bottom
 
 ## please set your primary output first. Example: 'xrandr --output eDP1 --primary'
-#	tray_output primary
+	tray_output primary
 #	tray_output eDP1
 
 	bindsym button4 nop
