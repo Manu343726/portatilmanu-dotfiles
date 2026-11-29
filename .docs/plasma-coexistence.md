@@ -107,38 +107,45 @@ mesa y Qt; y el cambio de autologin solo se aplica al cerrar sesión).
 
 ## Panel en el monitor externo (Wayland)
 
-Síntoma (2026-11-28): con `DP-2` como primario (`priority 1`) y `eDP-1` apagada,
-al abrir la tapa se enciende la interna y **la barra se va a la pantalla del
-portátil**.
+Síntoma (2026-11-28/29): con `DP-2` como primario y `eDP-1` apagada, al abrir la
+tapa se enciende la interna y **la barra se va a la pantalla del portátil**.
 
-Causa: el panel de Plasma se coloca por **índice de pantalla** (`lastScreen=0` en
-`[Containments][2]`, = pantalla primaria). Plasma 6.8 **no** soporta pin por
-conector: `screenConnector` no existe en el binario (`strings` en `plasmashell`
-da `lastScreen` y nada de `screenConnector`), y el `screen` del scripting es un
-`int`, no el nombre del conector (`Cannot assign QString to int`). Además, KWin
-da `priority 1` al output que acaba de aparecer, así que la interna le roba el
-primario al externo:
+Lo que **no** funciona, comprobado:
 
-```
-justo tras encender eDP-1:  DP-2 priority=2   eDP-1 priority=1   <-- el panel salta
-```
+- Pin del panel por conector: `screenConnector` no existe en este build de
+  Plasma 6.8 (`strings /usr/bin/plasmashell` → solo `lastScreen`).
+- El `screen` del scripting de Plasma es un `int`, no el nombre del conector
+  (`Cannot assign QString to int`).
+- Subir la prioridad: con `DP-2 priority 1` y `eDP-1 priority 2`, plasmashell
+  sigue poniendo el panel en el índice 0, y **el índice 0 es `eDP-1`** en cuanto
+  existe. `kscreen-doctor output.X.priority.N` funciona (no está documentado),
+  pero no mueve el panel.
 
-Arreglo: devolver la prioridad al externo. `kscreen-doctor` no documenta
-`priority`, pero **sí funciona** (`kscreen-doctor output.DP-2.priority.1`), y KWin
-la recuerda para ese output, así que la siguiente vez que se enciende `eDP-1`
-vuelve ya con `priority 2` y el panel no se mueve.
+Lo que sí funciona (y es lo que hace el guard): **no tener dos pantallas**. Con
+el externo conectado, la interna se apaga, igual que hacía el plugin `display`
+en i3 con `xrandr`:
 
-- Refuerzo: `~/.local/bin/display-primary-guard` +
+- `~/.local/bin/display-primary-guard` +
   `~/.config/systemd/user/display-primary-guard.service` (habilitado en
-  `graphical-session.target`). Vigila el estado de la tapa (lectura barata de
-  `/proc/acpi/button/lid/*/state`) y, al abrirse con el externo conectado,
-  reaplica `output.DP-2.priority.1 output.eDP-1.priority.2`. Solo actúa en
-  sesión KDE; en i3 el plugin `display` ya fuerza externo-only con xrandr.
+  `graphical-session.target`). Vigila los cambios de `kwinoutputconfig.json`
+  (stat, barato) y el estado de la tapa; si `DP-2` y `eDP-1` están ambas
+  encendidas, apaga `eDP-1`. Si no queda ninguna activa, enciende `eDP-1`.
+- Verificado 2026-11-29: encender `eDP-1` a mano → apagada otra vez en ~4 s,
+  panel de vuelta en `DP-2`, con entrada en `journalctl -t display-primary-guard`.
 
-Comprobar: `kscreen-doctor -j | python3 -c 'import json,sys; [print(o["name"],o["priority"],o["enabled"]) for o in json.load(sys.stdin)["outputs"]]'`
-→ `DP-2 1 True`, `eDP-1 2 True/False`. Si algún día se quiere la interna como
-primaria a propósito, se cambia y el guard no insiste hasta el siguiente ciclo
-de tapa.
+Comprobar:
+
+```bash
+kscreen-doctor -j | python3 -c 'import json,sys; [print(o["name"],o["enabled"],o["priority"]) for o in json.load(sys.stdin)["outputs"]]'
+journalctl -t display-primary-guard -n 5
+```
+
+Si algún día se quieren **las dos** pantallas, hay que parar el guard mientras
+tanto: `systemctl --user stop display-primary-guard` (vuelve solo en el próximo
+login).
+
+## Sudo del daemon en Plasma (2026-11-28)
+
 
 ## Perfiles de energía (equivalente al `$mod+Ctrl+p` de i3)
 
