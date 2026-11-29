@@ -218,6 +218,34 @@ importado). Para i3, `~/.xprofile` ejecuta
 Comprobar: `tr '\0' '\n' < /proc/$(systemctl --user show dotfilesd -p MainPID --value)/environ | grep -E 'DISPLAY|XAUTHORITY'`
 debe coincidir con `systemctl --user show-environment`.
 
+## Terminal por defecto y fondo del bloqueo
+
+- **Terminal**: `~/.config/kdeglobals` (lo que usan `KTerminalLauncherJob`,
+  Dolphin, Kate y los menús "Abrir terminal"):
+
+  ```ini
+  [General]
+  TerminalApplication=kitty
+  TerminalService=kitty.desktop
+  ```
+
+  Equivalente GUI: Ajustes → Aplicaciones → Aplicaciones por defecto → Terminal.
+  Ojo: un programa que haga `exec konsole` a pelo no pasa por aquí; para eso
+  haría falta un shim en `~/.local/bin/konsole` → `exec kitty "$@"`.
+- **Fondo de la pantalla de bloqueo** (independiente del escritorio):
+  `kcmshell6 kcm_screenlocker` → botón «Configurar apariencia» → tipo de fondo e
+  imagen. En `~/.config/kscreenlockerrc` (no existe hasta que se toca):
+
+  ```ini
+  [Greeter]
+  WallpaperPlugin=org.kde.image
+
+  [Greeter][Wallpaper][org.kde.image][General]
+  Image=/ruta/a/imagen.jpg
+  ```
+
+  No confundir con `[Daemon]` del mismo fichero (tiempo de espera/autobloqueo).
+
 ## Reversión
 
 - Restaurar el `lightdm.conf` original (backup en `/tmp/opencode/lightdm.conf.bak`,
