@@ -1,48 +1,51 @@
 #!/usr/bin/env zsh
-# Keeps the Plasma panel on the external monitor.
+# Keeps the Plasma panel on the external monitor when screens come and go.
 #
-# Plasma 6.8 places a panel on a screen *index* (`lastScreen` in the panel's
-# containment, 0 = primary), not on a connector: `screenConnector` does not
-# exist in this build, and kscreen priority does not influence it either — with
-# eDP-1 enabled, plasmashell's screen 0 is the internal panel even when DP-2 is
-# priority 1. So the only reliable way is not to have two screens at all while
-# docked: disable the internal output when the external one is connected, which
-# is what the i3 session already did via the dotfilesd display plugin.
+# Plasma places a panel on a screen *index* (`lastScreen` in the panel's
+# containment) and has no connector pinning in 6.8: `screenConnector` is not in
+# this build and the scriptable `screen` property is an int. The index order is
+# plasmashell's own, and it is NOT KWin's "Screen N": with DP-2 and eDP-1 both
+# enabled, index 0 is DP-2 and index 1 is eDP-1 (measured with screenshots).
 #
-# Reconciles on every lid transition and whenever KWin rewrites its output
-# config (plug/unplug, mode change), which is cheap to detect with a stat.
+# KWin also moves the panel on its own when a screen appears (the long-standing
+# "panel jumps to the wrong screen" bug), rewriting lastScreen. So whenever the
+# output layout changes, put the panel back on the external output.
 [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || exit 0
 
-EXT=DP-2    # external monitor
-INT=eDP-1   # built-in panel
+EXT=DP-2    # external monitor; sorts before eDP-1, so it is plasmashell index 0
 
-outputs() {
+panel_screen() {
+	qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+		'print(panels()[0].screen);' 2>/dev/null | head -1
+}
+
+ext_enabled() {
 	kscreen-doctor -j 2>/dev/null | python3 -c '
 import json, sys
-state = {o["name"]: bool(o["enabled"]) for o in json.load(sys.stdin)["outputs"]}
-print(int(state.get("'"$EXT"'", False)), int(state.get("'"$INT"'", False)))
+outs = json.load(sys.stdin)["outputs"]
+print(int(any(o["name"] == "'"$EXT"'" and o["enabled"] for o in outs)))
 '
 }
 
 reconcile() {
-	local ext_on int_on
-	read -r ext_on int_on <<<"$(outputs)"
-	if [[ "$ext_on" == 1 && "$int_on" == 1 ]]; then
-		logger -t display-primary-guard "external connected: disabling $INT so the panel stays on $EXT"
-		kscreen-doctor "output.$INT.disable" >/dev/null 2>&1
-	elif [[ "$ext_on" == 0 && "$int_on" == 0 ]]; then
-		logger -t display-primary-guard "no active output: enabling $INT"
-		kscreen-doctor "output.$INT.enable" >/dev/null 2>&1
+	[[ "$(ext_enabled)" == 1 ]] || return 0
+	local cur
+	cur=$(panel_screen)
+	if [[ "$cur" != "0" ]]; then
+		logger -t display-primary-guard "panel was on screen index '$cur': moving it back to $EXT"
+		qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+			'panels()[0].screen = 0;' >/dev/null 2>&1
 	fi
 }
 
 last_cfg=""
 prev_lid=""
+reconcile
 while true; do
 	cfg=$(stat -c %Y "$HOME/.config/kwinoutputconfig.json" 2>/dev/null)
 	lid=$(awk '{print $2}' /proc/acpi/button/lid/*/state 2>/dev/null | head -1)
 	if [[ "$cfg" != "$last_cfg" || "$lid" != "$prev_lid" ]]; then
-		sleep 2 # let KWin finish applying the new layout
+		sleep 2 # let KWin apply the new layout before correcting the panel
 		reconcile
 	fi
 	last_cfg=$(stat -c %Y "$HOME/.config/kwinoutputconfig.json" 2>/dev/null)
