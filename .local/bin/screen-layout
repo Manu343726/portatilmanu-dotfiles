@@ -1,36 +1,79 @@
 #!/usr/bin/env zsh
+# Screen layout switcher.
+#   i3 (X11)     -> rofi + dotfilesctl display (autorandr profiles)
+#   Plasma/KDE   -> kscreen-doctor: on Wayland KWin owns the outputs, xrandr
+#                   only sees XWayland's virtual screen
+set -u
+
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* || -n "${WAYLAND_DISPLAY:-}" ]]; then
+	read -r ext int <<<"$(kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+outs = json.load(sys.stdin)["outputs"]
+ext = next((o["name"] for o in outs if o["connected"] and not o["name"].startswith("eDP")), "")
+int = next((o["name"] for o in outs if o["name"].startswith("eDP")), "")
+print(ext, int)
+')"
+	if [[ -z "$ext" ]]; then
+		notify-send "Screen Layout" "No external display detected"
+		exit 1
+	fi
+
+	choice=$(printf '%s\n' "Solo portatil" "Solo externo" "Ambas (extendido)" "Ambas (espejo)" \
+		| zenity --list --title="Screen Layout" --column="Disposicion" --width=320 --height=260 2>/dev/null)
+	[[ -z "$choice" ]] && exit 0
+
+	case "$choice" in
+		"Solo portatil")
+			kscreen-doctor "output.$ext.disable" "output.$int.enable" >/dev/null
+			;;
+		"Solo externo")
+			kscreen-doctor "output.$int.disable" "output.$ext.enable" "output.$ext.priority.1" >/dev/null
+			;;
+		"Ambas (extendido)")
+			kscreen-doctor "output.$ext.enable" "output.$int.enable" \
+				"output.$int.position.0,0" "output.$ext.position.1920,0" >/dev/null
+			;;
+		"Ambas (espejo)")
+			kscreen-doctor "output.$ext.enable" "output.$int.enable" \
+				"output.$ext.mirror.$int" >/dev/null
+			;;
+		*) exit 0 ;;
+	esac
+	notify-send "Screen Layout" "$choice"
+	exit 0
+fi
 
 ext=$(dotfilesctl display get-outputs 2>/dev/null | sed -n 's/^External: //p')
 if [[ -z "$ext" ]]; then
-  notify-send "Screen Layout" "No external display detected"
-  exit 1
+	notify-send "Screen Layout" "No external display detected"
+	exit 1
 fi
 
 layouts=(
-  "Laptop only"
-  "External only"
-  "Both (extended)"
-  "Both (mirror)"
+	"Laptop only"
+	"External only"
+	"Both (extended)"
+	"Both (mirror)"
 )
 
 choice=$(printf '%s\n' "${layouts[@]}" | rofi -dmenu -p "Screen Layout" -l 4 -theme /home/manu343726/.config/rofi/monokai.rasi)
 [[ -z "$choice" ]] && exit 0
 
 case "$choice" in
-  "Laptop only")
-    dotfilesctl display set-layout --layout=LAPTOP_ONLY
-    notify-send "Screen Layout" "Laptop only"
-    ;;
-  "External only")
-    dotfilesctl display set-layout --layout=EXTERNAL_ONLY
-    notify-send "Screen Layout" "External only"
-    ;;
-  "Both (extended)")
-    dotfilesctl display set-layout --layout=EXTENDED
-    notify-send "Screen Layout" "Both extended"
-    ;;
-  "Both (mirror)")
-    dotfilesctl display set-layout --layout=MIRROR
-    notify-send "Screen Layout" "Both mirrored"
-    ;;
+	"Laptop only")
+		dotfilesctl display set-layout --layout=LAPTOP_ONLY
+		notify-send "Screen Layout" "Laptop only"
+		;;
+	"External only")
+		dotfilesctl display set-layout --layout=EXTERNAL_ONLY
+		notify-send "Screen Layout" "External only"
+		;;
+	"Both (extended)")
+		dotfilesctl display set-layout --layout=EXTENDED
+		notify-send "Screen Layout" "Both extended"
+		;;
+	"Both (mirror)")
+		dotfilesctl display set-layout --layout=MIRROR
+		notify-send "Screen Layout" "Both mirrored"
+		;;
 esac

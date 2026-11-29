@@ -146,3 +146,4 @@
 !/.local/share/applications/
 /.local/share/applications/*
 !/.local/share/applications/power-profile.desktop
+!/.local/share/applications/screen-layout.desktop

@@ -150,12 +150,6 @@ journalctl -t display-primary-guard -n 5
 Si algún día el externo se conecta por otro puerto (HDMI-1, etc.), el orden
 alfabético cambia y `EXT`/el índice del guard habrá que ajustarlos.
 
-## Sudo del daemon en Plasma (2026-11-28)
-
-
-## Sudo del daemon en Plasma (2026-11-28)
-
-
 ## Perfiles de energía (equivalente al `$mod+Ctrl+p` de i3)
 
 TLP sigue siendo la única fuente de verdad; `power-profiles-daemon` **no** está
@@ -181,6 +175,22 @@ instalado, así que Plasma no ofrece su propio selector de perfiles y
   aparece tras el siguiente login; alternativa inmediata sin cerrar sesión:
   KRunner (`Alt+Espacio`) → `power-profile`.
 - Ver el perfil actual en cualquier momento: `tlpctl get`.
+
+## Cambiar de disposición de pantallas
+
+El KCM de KScreen abre como ventana suelta con `kcmshell6 kcm_kscreen` (o
+Ajustes → Pantallas y monitor). Plasma **no** le da ningún atajo por defecto.
+
+Para tener lo mismo que en i3 (`$mod+Ctrl+s`), `~/.local/bin/screen-layout`
+detecta la sesión: en KDE usa `kscreen-doctor` con un menú zenity (solo portátil
+/ solo externo / ambas extendidas / ambas espejo) y en i3 sigue con rofi +
+`dotfilesctl display`. El atajo `Meta+Ctrl+S` se declaró con el mismo mecanismo
+que `power-profile` (`~/.local/share/applications/screen-layout.desktop` +
+`[services][screen-layout.desktop]` en `kglobalshortcutsrc`), así que se activa
+en el siguiente login; hasta entonces, KRunner (`Alt+Espacio`) → `screen-layout`.
+
+En «ambas extendido» el guard del panel devuelve la barra al externo; en «solo
+portátil» no actúa (el externo está apagado).
 
 ## Sudo del daemon en Plasma (2026-11-28)
 

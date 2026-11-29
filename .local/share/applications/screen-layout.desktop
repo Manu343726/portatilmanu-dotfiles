@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Layout
+Comment=Switch between laptop, external, extended and mirrored layouts
+Exec=/home/manu343726/.local/bin/screen-layout
+Icon=preferences-desktop-display
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true
