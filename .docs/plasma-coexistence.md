@@ -246,6 +246,20 @@ debe coincidir con `systemctl --user show-environment`.
 
   No confundir con `[Daemon]` del mismo fichero (tiempo de espera/autobloqueo).
 
+## Capturas de pantalla (flameshot)
+
+Flameshot es el capturador en las dos sesiones. En i3 arranca con
+`exec --no-startup-id flameshot` y `Print`/`$mod+Print` están mapeados a
+`flameshot full`/`flameshot gui`. En Plasma **no hay equivalente en
+`plasma-meta`**, así que:
+
+- `~/.config/autostart/flameshot.desktop` lo arranca al iniciar sesión (mismo
+  binario, `Exec=/usr/bin/flameshot`), y su icono sale en la bandeja
+  (StatusNotifier `flameshot`).
+- Atajos: Plasma trae `Print` para Spectacle. Si se quieren los de i3, hay que
+  crear un command shortcut (`flameshot gui`) como los de `power-profile`; no
+  se hizo porque no se pidió.
+
 ## Reversión
 
 - Restaurar el `lightdm.conf` original (backup en `/tmp/opencode/lightdm.conf.bak`,

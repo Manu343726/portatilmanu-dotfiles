@@ -147,3 +147,8 @@
 /.local/share/applications/*
 !/.local/share/applications/power-profile.desktop
 !/.local/share/applications/screen-layout.desktop
+
+# Plasma autostart entries
+!/.config/autostart/
+/.config/autostart/*
+!/.config/autostart/flameshot.desktop

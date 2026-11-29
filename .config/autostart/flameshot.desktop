@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Flameshot
+Comment=Screenshot tool with a tray icon
+Exec=/usr/bin/flameshot
+Icon=org.flameshot.Flameshot
+Terminal=false
+X-GNOME-Autostart-enabled=true
