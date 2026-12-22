@@ -72,7 +72,6 @@ dotfilesctl system runtime
 dotfilesctl dotfiles status
 dotfilesctl exec uname -a
 dotfilesctl config reload tmux
-dotfilesctl git log
 dotfilesctl plugin list
 dotfilesctl script list
 ```

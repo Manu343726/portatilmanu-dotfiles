@@ -83,7 +83,7 @@ func printScriptEntries(entries []*dotfilesdv1.ScriptEntry, indent string) {
 	}
 }
 
-// RunRegisteredScript runs a registered script by its relative path (e.g. "git/commit").
+// RunRegisteredScript runs a registered script by its relative path (e.g. "reload/tmux").
 func RunRegisteredScript(clients *Clients, sessionID, relPath string) error {
 	slog.Info("registered script run", "path", relPath, "session_id", sessionID)
 	req := connect.NewRequest(&dotfilesdv1.RunScriptRequest{

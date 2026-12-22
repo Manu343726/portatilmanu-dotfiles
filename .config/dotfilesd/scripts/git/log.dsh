@@ -1,5 +1,0 @@
----
-description: Show recent git log
----
-
-git -C ~ log --oneline -10

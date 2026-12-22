@@ -1,6 +1,0 @@
----
-description: Push commits to remote
----
-
-git -C ~ push
-echo "pushed"

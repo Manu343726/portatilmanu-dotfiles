@@ -36,35 +36,3 @@ func RunStatus(clients *Clients, sessionID string) error {
 	}
 	return nil
 }
-
-// RunGit runs a git operation via the scripts/git/ script tree.
-func RunGit(clients *Clients, sessionID, action, message, paths string) error {
-	slog.Info("git via script", "action", action, "session_id", sessionID)
-	req := connect.NewRequest(&dotfilesdv1.RunScriptRequest{
-		Session: sessionProto(sessionID),
-		Source: &dotfilesdv1.RunScriptRequest_RegisteredScript{
-			RegisteredScript: "git/" + action,
-		},
-	})
-	resp, err := clients.Script.RunScript(context.Background(), req)
-	if err != nil {
-		slog.Error("git script failed", "action", action, "error", err)
-		return fmt.Errorf("git %s: %w", action, err)
-	}
-	allOK := true
-	for _, step := range resp.Msg.Steps {
-		if step.Stdout != "" {
-			fmt.Print(step.Stdout)
-		}
-		if step.Stderr != "" {
-			fmt.Print(step.Stderr)
-		}
-		if step.ExitCode != 0 {
-			allOK = false
-		}
-	}
-	if !allOK || !resp.Msg.AllSucceeded {
-		return fmt.Errorf("git %s failed: %s", action, resp.Msg.Error)
-	}
-	return nil
-}

@@ -119,11 +119,11 @@ Run registered scripts (.dsh files in `~/.config/dotfilesd/scripts/`). Script co
 are also auto-registered as top-level CLI subcommands in groups:
 
 ```sh
-dotfilesctl git/status         # same as dotfilesctl script run git/status
+dotfilesctl system/update      # same as dotfilesctl script run system/update
 dotfilesctl reload/tmux         # same as dotfilesctl script run reload/tmux
 
 # Or use the generic script command:
-dotfilesctl script run git/status
+dotfilesctl script run system/update
 dotfilesctl script list
 ```
 
@@ -154,19 +154,6 @@ Gracefully restart the daemon (starts a new process, exits old).
 
 ```sh
 dotfilesctl config restart
-```
-
-### `git`
-
-Git operations on the dotfiles repo via scripts in `scripts/git/`.
-
-```sh
-dotfilesctl git status    # → scripts/git/status.dsh
-dotfilesctl git diff      # → scripts/git/diff.dsh
-dotfilesctl git add       # → scripts/git/add.dsh
-dotfilesctl git commit    # → scripts/git/commit.dsh
-dotfilesctl git push      # → scripts/git/push.dsh
-dotfilesctl git log       # → scripts/git/log.dsh
 ```
 
 ### `plugin`
@@ -231,7 +218,6 @@ When running as `dotfilesctl mcp`, the following MCP tools are exposed:
 | `config_reconfigure` | `Reconfigure` RPC |
 | `config_restart` | `Restart` RPC |
 | `config_reload` | `scripts/reload/<target>` via `RunScript` |
-| `dotfiles_git` | `scripts/git/<action>` via `RunScript` |
 | `script_run` | `RunScript` RPC |
 | `script_list` | `ListScripts` RPC |
 | `<plugin>_<method>` | Auto-discovered via `PluginExecutorService.CallPlugin` (per-method, with typed input schema from proto) |

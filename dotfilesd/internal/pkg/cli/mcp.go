@@ -155,16 +155,6 @@ var mcpTools = []toolDef{
 	},
 
 	{
-		Name:        "dotfiles_git",
-		Description: "Run git commands on the dotfiles repository (status, diff, add, commit, push, log)",
-		InputSchema: toolSchema{Type: "object", Properties: map[string]propSchema{
-			"action":     {Type: "string", Description: "git action: status, diff, add, commit, push, log"},
-			"message":    {Type: "string", Description: "commit message (required when action=commit)"},
-			"paths":      {Type: "string", Description: "paths to commit (optional, comma-separated)"},
-			"session_id": {Type: "string", Description: "optional session ID for grouping"},
-		}, Required: []string{"action"}},
-	},
-	{
 		Name:        "config_reload",
 		Description: "Reload dotfiles daemon configuration (e.g. reload all, reload wayland, reload i3)",
 		InputSchema: toolSchema{Type: "object", Properties: map[string]propSchema{
@@ -790,19 +780,6 @@ func callTool(clients *Clients, id json.RawMessage, name string, args json.RawMe
 		text := fmt.Sprintf("branch: %s\nclean: %v\nlast: %s",
 			s.GitBranch, s.GitClean, s.LastCommit)
 		return mcpToolResult(id, text)
-
-	case "dotfiles_git":
-		var p struct {
-			Action  string `json:"action"`
-			Message string `json:"message"`
-			Paths   string `json:"paths"`
-		}
-		json.Unmarshal(args, &p)
-		if p.Action == "" {
-			return mcpErr(id, -32602, "action is required (status, diff, add, commit, push, log)")
-		}
-		// Run via scripts/git/<action>.dsh
-		return runMCPToolViaScript(id, clients, "git/"+p.Action, args)
 
 	case "exec_run":
 		var p struct {

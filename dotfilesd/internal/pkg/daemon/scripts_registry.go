@@ -62,7 +62,7 @@ func (r *ScriptRegistry) ListScripts() ([]*dotfilesdv1.ScriptEntry, error) {
 	return r.scanDir(r.rootDir, "", nil)
 }
 
-// ResolveScriptPath converts a registered script path (e.g. "git/commit")
+// ResolveScriptPath converts a registered script path (e.g. "reload/tmux")
 // to an absolute file path. Returns empty string if not found.
 func (r *ScriptRegistry) ResolveScriptPath(relPath string) string {
 	// Sanitize: no leading/trailing slashes, no .dsh extension in input.

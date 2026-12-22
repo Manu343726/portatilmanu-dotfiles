@@ -28,7 +28,7 @@ message RunScriptRequest {
   oneof source {
     string script = 1;            // inline script content
     string script_path = 2;       // absolute path to a .dsh file on the daemon host
-    string registered_script = 3; // relative path in the scripts tree (e.g. "git/commit")
+    string registered_script = 3; // relative path in the scripts tree (e.g. "reload/tmux")
   }
 }
 
@@ -89,7 +89,7 @@ message ListScriptsResponse {
 
 // ScriptEntry represents a node in the scripts tree.
 message ScriptEntry {
-  // Relative path from the scripts root (e.g. "git/commit", "system").
+  // Relative path from the scripts root (e.g. "reload/tmux", "system").
   string path = 1;
   // Basename without .dsh (e.g. "commit", "system").
   string name = 2;

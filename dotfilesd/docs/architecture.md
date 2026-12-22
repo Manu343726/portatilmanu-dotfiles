@@ -19,7 +19,6 @@ dotfilesd is a daemon + CLI that manages dotfiles and hosts a plugin ecosystem, 
 │                    config_reconfigure, config_restart                │
 │                    script_run, script_list                           │
 │                    config_reload (→ scripts/reload/<target>)         │
-│                    dotfiles_git (→ scripts/git/<action>)             │
 │  Plugin tools:     <plugin>_<method> (auto-discovered, per-method)   │
 │  App tool:         _sudo_submit_password (MCP Apps only)             │
 │  Resources:        ui://dotfilesd/sudo-prompt (MCP Apps HTML)        │
@@ -178,7 +177,7 @@ Previously the system had an **Admin vs Usage** split. The current design uses a
 - `Status` — git branch, clean/dirty, last commit
 
 **ScriptService** — Multi-step scripts with feedback directives.
-- `RunScript` — inline script, file path, or registered script name (e.g. `"git/status"`)
+- `RunScript` — inline script, file path, or registered script name (e.g. `"reload/tmux"`)
 - `ListScripts` — tree of registered `.dsh` scripts
 
 **ExecService** — Command execution (the only path to run shell commands).
@@ -221,7 +220,7 @@ Previously the system had an **Admin vs Usage** split. The current design uses a
 
 ## Key design principles
 
-1. **Core vs. scripts** — The daemon provides primitive infrastructure (exec, sessions, plugin/script hosting). High-level features (git operations, config reloads) are scripts in `scripts/git/` and `scripts/reload/`. Adding a new reload target is creating a `.dsh` file, not recompiling the daemon.
+1. **Core vs. scripts** — The daemon provides primitive infrastructure (exec, sessions, plugin/script hosting). High-level features (config reloads) are scripts in `scripts/reload/`. Adding a new reload target is creating a `.dsh` file, not recompiling the daemon.
 
 2. **Deduplicated protocols** — Plugins and CLI use the same usage-level services. Plugins authenticate via `X-Dotfiles-Context-Token` header on standard usage service calls. No separate "execution context" proxy.
 

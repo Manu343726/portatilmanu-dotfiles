@@ -26,7 +26,7 @@ func newScriptCmd() *cobra.Command {
 or list all registered scripts.
 
 Registered scripts are also available as top-level commands (e.g.
-"dotfilesctl git status"). Use this command with a script path as a fallback
+"dotfilesctl reload tmux"). Use this command with a script path as a fallback
 when the script name conflicts with a builtin command.
 
 Flags (mutually exclusive):

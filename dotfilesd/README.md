@@ -34,7 +34,6 @@ dotfilesctl session finalize <id>   # close a session
 dotfilesctl plugin list             # list loaded plugins
 dotfilesctl plugin load <name>      # load a plugin dynamically
 dotfilesctl plugin unload <name>    # unload a plugin
-dotfilesctl git status              # git operations (via scripts)
 dotfilesctl script run hello.dsh    # run a script
 dotfilesctl script list             # list available scripts
 
@@ -82,7 +81,6 @@ When running `dotfilesctl mcp`, the following tools are available via MCP stdio:
 | `system_runtime` | Detailed system information |
 | `system_sudo` | Available sudo methods |
 | `dotfiles_status` | Dotfiles repo status |
-| `dotfiles_git` | Git operations on dotfiles repo (status, diff, add, commit, push, log) |
 | `exec_run` | Execute shell commands (supports `sudo=true`) |
 | `config_reload` | Reload dotfiles configs (tmux, i3, kitty) |
 | `config_reconfigure` | Change daemon runtime config (log level) |

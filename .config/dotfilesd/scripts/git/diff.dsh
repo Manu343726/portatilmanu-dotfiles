@@ -1,5 +1,0 @@
----
-description: Show git diff of working tree
----
-
-git -C ~ diff

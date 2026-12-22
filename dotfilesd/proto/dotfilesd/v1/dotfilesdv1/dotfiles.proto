@@ -7,8 +7,6 @@ option go_package = "dotfilesd/proto/dotfilesd/v1/dotfilesdv1";
 import "proto/dotfilesd/v1/dotfilesdv1/session.proto";
 
 // DotfilesService — dotfiles repository status.
-// Git operations (commit, push, diff, add, log) are handled by scripts
-// in the scripts/git/ directory, not by this service.
 service DotfilesService {
   // Status returns the dotfiles repository git status: clean/dirty state, current branch, and last commit.
   rpc Status(StatusRequest) returns (StatusResponse);
