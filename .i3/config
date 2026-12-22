@@ -58,13 +58,13 @@ bindsym $mod+Ctrl+m exec terminal -e 'alsamixer'
 # bindsym XF86MonBrightnessUp exec "xbacklight -inc 10; notify-send 'brightness up'"
 # bindsym XF86MonBrightnessDown exec "xbacklight -dec 10; notify-send 'brightness down'"
 
-# Keyboard backlight. Not driven through /sys/class/leds because hid-asus fails
-# to register asus::kbd_backlight on this machine (-EOVERFLOW probing feature
-# report 0x5a), so kbd-backlight writes the HID report itself. See
-# .docs/keyboard.md for the kernel log and the udev rule it needs.
-bindsym XF86KbdBrightnessUp exec --no-startup-id kbd-backlight up
-bindsym XF86KbdBrightnessDown exec --no-startup-id kbd-backlight down
-bindsym XF86KbdLightOnOff exec --no-startup-id kbd-backlight toggle
+# Keyboard backlight. Driven by the dotfilesd `kbdbacklight` plugin: it prefers
+# the kernel LED at /sys/class/leds/asus::kbd_backlight (exposed on kernel
+# 6.12.117) and falls back to dynamically discovered hidraw feature reports
+# when hid-asus fails to register the LED. See .docs/keyboard.md.
+bindsym XF86KbdBrightnessUp exec --no-startup-id dotfilesctl kbdbacklight step-level --delta=1
+bindsym XF86KbdBrightnessDown exec --no-startup-id dotfilesctl kbdbacklight step-level --delta=-1
+bindsym XF86KbdLightOnOff exec --no-startup-id dotfilesctl kbdbacklight toggle
 
 # Start Applications
 bindsym $mod+Ctrl+b exec terminal -e 'bmenu'
@@ -310,7 +310,10 @@ exec --no-startup-id auto-external
 exec --no-startup-id flameshot
 exec --no-startup-id rog-control-center
 exec --no-startup-id sleep 3 && lms server start
-exec --no-startup-id xautolock -time 10 -locker blurlock
+# Screen locking moved from xautolock to the dotfilesd `idle` plugin, which
+# knows about fullscreen windows — xautolock used to lock the display in the
+# middle of a film because it only counts X input with no notion of what is on
+# screen. Configure it with `dotfilesctl idle set-screen-lock-config`.
 exec_always --no-startup-id ff-theme-util
 exec_always --no-startup-id fix_xcursor
 

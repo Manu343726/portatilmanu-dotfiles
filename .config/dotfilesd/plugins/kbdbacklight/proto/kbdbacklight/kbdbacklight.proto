@@ -1,0 +1,186 @@
+syntax = "proto3";
+
+package kbdbacklight;
+
+option go_package = "plugins/kbdbacklight/proto/kbdbacklight";
+
+// KbdBacklightService controls the ASUS ROG Flow X13 keyboard backlight.
+//
+// Preferred path: sysfs. On kernels where hid-asus probes the keyboard
+// correctly (including the current 6.12.117 kernel), the kernel registers
+// /sys/class/leds/asus::kbd_backlight and this service writes its brightness
+// attribute directly.
+//
+// Fallback: HID feature reports. On earlier 6.12.y kernels hid-asus failed the
+// keyboard probe with -EOVERFLOW and returned before registering the LED class
+// device and before initialising the two LED endpoints (feature reports 0x5d
+// and 0x5e); the firmware ignores a brightness report while those are
+// dormant. The fallback therefore discovers the N-KEY HID collection owning the
+// keyboard endpoint at runtime (prefix 0003:0B05:19B6., bound to the asus
+// driver, chosen via the LED's device symlink when present or else input0;
+// HID minor numbers change across boots) and replays the driver's init
+// sequence before every level change.
+//
+// Requires the udev rule in .docs/keyboard.md to cover both the LED brightness
+// node and the hidraw fallback node.
+service KbdBacklightService {
+  // GetState returns the current level, the hardware range, and whether
+  // automatic dimming is active.
+  rpc GetState(GetStateRequest) returns (GetStateResponse);
+  // SetLevel sets the backlight to an absolute level (0 to max).
+  // Level 0 turns the backlight off.
+  rpc SetLevel(SetLevelRequest) returns (SetLevelResponse);
+  // StepLevel adjusts the backlight by a delta, clamping at both ends.
+  // Positive is brighter, negative is dimmer.
+  rpc StepLevel(StepLevelRequest) returns (StepLevelResponse);
+  // Toggle switches between the current level and off.
+  rpc Toggle(ToggleRequest) returns (ToggleResponse);
+  // GetConfig returns the auto-dim settings.
+  rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+  // SetConfig updates the auto-dim settings. Changing the timeout or the
+  // enabled flag takes effect immediately without a plugin restart.
+  rpc SetConfig(SetConfigRequest) returns (SetConfigResponse);
+}
+
+// Which backlight control path is in use.
+enum BacklightDriver {
+  // Not yet determined.
+  BACKLIGHT_DRIVER_UNSPECIFIED = 0;
+  // The kernel exposes asus::kbd_backlight and /sys/class/leds works. Preferred
+  // path, normal on kernels where hid-asus probes the keyboard correctly
+  // (including 6.12.117).
+  BACKLIGHT_DRIVER_SYSFS = 1;
+  // The LED is missing or its write failed, so HID feature reports are sent
+  // directly to the dynamically discovered N-KEY keyboard collection.
+  BACKLIGHT_DRIVER_HID = 2;
+  // Neither path is usable — sysfs failed or was absent, and no asus-bound
+  // hidraw node could be opened/written. driver_detail carries the real error.
+  BACKLIGHT_DRIVER_UNAVAILABLE = 3;
+}
+
+// Which way the automatic dimming currently stands.
+enum DimState {
+  // Not yet determined.
+  DIM_STATE_UNSPECIFIED = 0;
+  // Dimming is on and the session is idle past the threshold.
+  DIM_STATE_DIMMED = 1;
+  // Dimming is on but the session is still active.
+  DIM_STATE_BRIGHT = 2;
+  // Automatic dimming is switched off; the level is only what was asked for.
+  DIM_STATE_DISABLED = 3;
+}
+
+// The backlight's absolute state.
+message BacklightState {
+  // Current brightness level. 0 means off.
+  int32 level = 1;
+  // Highest level the hardware accepts (3 on this model).
+  int32 max_level = 2;
+  // Which driver is in use.
+  BacklightDriver driver = 3;
+  // Human-readable driver detail, e.g. the sysfs path or hidraw path, or the
+  // failure reason when unavailable.
+  string driver_detail = 4;
+  // The level to return to when input resumes. Kept separately from `level`
+  // so that dimming to 0 does not overwrite the user's chosen brightness.
+  int32 restore_level = 5;
+}
+
+message GetStateRequest {}
+
+message GetStateResponse {
+  // Current absolute state.
+  BacklightState backlight = 1;
+  // Automatic dimming status.
+  DimState dim = 2;
+  // Seconds of session inactivity after which the backlight dims.
+  // 0 means automatic dimming is off.
+  int64 dim_timeout_seconds = 3;
+}
+
+message SetLevelRequest {
+  // Target level. Clamped to [0, max_level].
+  int32 level = 1;
+  // Leave the restore level alone, so auto-dim returns to the previous
+  // brightness instead of this one. Normally false: a manual change is an
+  // explicit preference and should become the level that dimming returns to.
+  // Inverted from a "remember" flag on purpose — proto3 cannot tell an unset
+  // bool from false, so the useful behaviour has to be the zero value.
+  bool keep_restore = 2;
+}
+
+message SetLevelResponse {
+  // Whether the level was applied.
+  bool success = 1;
+  // Human-readable outcome, or the reason it failed.
+  string message = 2;
+  // State after the change.
+  BacklightState backlight = 3;
+}
+
+message StepLevelRequest {
+  // Levels to add. Positive brightens, negative dims.
+  // From 0, any positive step starts at 1 rather than staying dark.
+  int32 delta = 1;
+  // Leave the restore level alone. See SetLevelRequest.keep_restore.
+  bool keep_restore = 2;
+}
+
+message StepLevelResponse {
+  // Whether the step was applied.
+  bool success = 1;
+  // Human-readable outcome, or the reason it failed.
+  string message = 2;
+  // State after the change.
+  BacklightState backlight = 3;
+}
+
+message ToggleRequest {}
+
+message ToggleResponse {
+  // Whether the toggle was applied.
+  bool success = 1;
+  // Human-readable outcome, or the reason it failed.
+  string message = 2;
+  // State after the change.
+  BacklightState backlight = 3;
+}
+
+// Automatic dimming behaviour.
+message DimConfig {
+  // Seconds of inactivity before the backlight is turned off.
+  // 0 disables automatic dimming. Minimum is 60 seconds.
+  int64 timeout_seconds = 1;
+  // Whether the backlight dims at all. Distinct from `timeout_seconds`
+  // because a user may want it off without losing the setting.
+  bool enabled = 2;
+  // Whether a fullscreen window suppresses dimming. When true (the default),
+  // watching a film does not switch the backlight off.
+  bool respect_fullscreen = 3;
+}
+
+message GetConfigRequest {}
+
+message GetConfigResponse {
+  // Current automatic dimming settings.
+  DimConfig config = 1;
+  // Where the settings are stored, so they can be edited directly.
+  string config_path = 2;
+}
+
+message SetConfigRequest {
+  // The complete new configuration. Every field is applied verbatim — this is a
+  // replace, not a patch, because proto3 cannot tell an unset bool from `false`.
+  // To change one setting, call GetConfig first, modify what you need, and send
+  // the whole message back. Calling SetConfig with no `config` is rejected.
+  DimConfig config = 1;
+}
+
+message SetConfigResponse {
+  // Whether the settings were saved.
+  bool success = 1;
+  // Human-readable outcome, or the reason it failed.
+  string message = 2;
+  // The settings as they are now, with defaults filled in.
+  DimConfig config = 3;
+}

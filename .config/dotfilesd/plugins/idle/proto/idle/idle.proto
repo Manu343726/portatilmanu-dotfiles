@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package idle;
+
+option go_package = "plugins/idle/proto/idle";
+
+// IdleService reports whether the session is currently idle and why.
+//
+// Inactivity is read from systemd-logind's `IdleHint` session property rather
+// than from X's idle timer, so it reflects real input across the whole
+// session. This plugin also tracks whether a window is fullscreen on the
+// current output, because a fullscreen video player is active use even though
+// the user may not touch the keyboard for a long time — consumers use
+// `suppressed` to distinguish "nobody is here" from "watching a film".
+service IdleService {
+  // GetState returns the current idle status: how long the session has been
+  // idle, whether it counts as idle, and whether a fullscreen window is
+  // suppressing that verdict.
+  rpc GetState(GetStateRequest) returns (GetStateResponse);
+  // Watch streams idle state changes as they happen, instead of polling.
+  // The stream stays open until the client disconnects or the plugin stops.
+  rpc Watch(WatchRequest) returns (stream IdleEvent);
+  // GetScreenLockConfig returns the screen-lock settings this plugin enforces.
+  rpc GetScreenLockConfig(GetScreenLockConfigRequest) returns (GetScreenLockConfigResponse);
+  // SetScreenLockConfig updates the screen-lock settings. Takes effect on the
+  // next state change without a restart.
+  rpc SetScreenLockConfig(SetScreenLockConfigRequest) returns (SetScreenLockConfigResponse);
+}
+
+// How idle the session currently is.
+enum IdleState {
+  // Unknown or unspecified idle state.
+  IDLE_STATE_UNSPECIFIED = 0;
+  // Input was received within the idle threshold.
+  IDLE_STATE_ACTIVE = 1;
+  // No input for longer than the idle threshold.
+  IDLE_STATE_IDLE = 2;
+}
+
+// What is keeping an otherwise-idle session awake.
+enum IdleSuppressor {
+  // Nothing is suppressing the idle verdict.
+  IDLE_SUPPRESSOR_NONE = 0;
+  // A window is fullscreen. Assumed to be a video player, or a game.
+  IDLE_SUPPRESSOR_FULLSCREEN = 1;
+  // A client holds a logind idle inhibitor (e.g. a download in progress).
+  IDLE_SUPPRESSOR_INHIBITOR = 2;
+}
+
+message GetStateRequest {
+  // Seconds of inactivity after which the session counts as idle.
+  // 0 means use the plugin's configured default.
+  int64 threshold_seconds = 1;
+}
+
+message GetStateResponse {
+  // Whether the session is currently idle by the requested threshold.
+  IdleState state = 1;
+  // Seconds since the last input event. 0 means "just received input".
+  int64 idle_seconds = 2;
+  // Whether a fullscreen window is currently on the active output.
+  bool fullscreen = 3;
+  // Whether a logind idle inhibitor is currently held.
+  bool inhibited = 4;
+  // True when `state` is IDLE but a suppressor means the user is still
+  // present. Consumers should treat this as "do not do idle actions".
+  bool suppressed = 5;
+  // What is doing the suppressing.
+  IdleSuppressor suppressor = 6;
+  // The threshold actually applied, in seconds.
+  int64 threshold_seconds = 7;
+  // Name of the fullscreen window, if any. Useful for logging.
+  string fullscreen_title = 8;
+  // Whether the last poll successfully read logind's IdleHint. False means
+  // logind was unreachable, so `idle_seconds` is reported as 0 rather than
+  // guessed — a stale idle timer must never be able to trigger a screen lock.
+  bool logind_ok = 9;
+}
+
+message WatchRequest {
+  // Seconds of inactivity after which the session counts as idle.
+  // 0 means use the plugin's configured default.
+  int64 threshold_seconds = 1;
+}
+
+// Screen-lock behaviour, enforced by this plugin rather than by xautolock.
+//
+// xautolock counts X input with no knowledge of what is on screen, so it
+// locks the display in the middle of a film. Querying this plugin instead means
+// the lock honours the same fullscreen suppressor as everything else.
+message ScreenLockConfig {
+  // Seconds of inactivity before the screen locks. 0 disables auto-locking.
+  // Minimum is 60.
+  int64 timeout_seconds = 1;
+  // Whether auto-locking is on. Distinct from `timeout_seconds` so locking can
+  // be switched off without losing the configured timeout.
+  bool enabled = 2;
+  // Whether a fullscreen window suppresses locking. Set this to false to lock
+  // the screen even while a video is playing fullscreen.
+  bool respect_fullscreen = 3;
+  // The command to run to lock, executed through the shell.
+  // Defaults to "blurlock".
+  string locker_command = 4;
+}
+
+message GetScreenLockConfigRequest {}
+
+message GetScreenLockConfigResponse {
+  // Current screen-lock settings.
+  ScreenLockConfig config = 1;
+  // Where the settings are stored, so they can be edited directly.
+  string config_path = 2;
+}
+
+message SetScreenLockConfigRequest {
+  // The complete new configuration. Every field is applied verbatim — this is a
+  // replace, not a patch, because proto3 cannot tell an unset bool from `false`.
+  // Read GetScreenLockConfig first, modify what you need, and send the whole
+  // message back. A request with no `config` is rejected.
+  ScreenLockConfig config = 1;
+}
+
+message SetScreenLockConfigResponse {
+  // Whether the settings were saved.
+  bool success = 1;
+  // Human-readable outcome, or the reason it failed.
+  string message = 2;
+  // The settings as they are now, with defaults filled in.
+  ScreenLockConfig config = 3;
+}
+
+// A single idle state change. Emitted only when something changes, so a
+// subscriber that stays connected sees one event per transition.
+message IdleEvent {
+  // The idle verdict at the time of the event.
+  IdleState state = 1;
+  // Seconds since the last input event when this event fired.
+  int64 idle_seconds = 2;
+  // True when idle by the timer but a suppressor keeps the user present.
+  bool suppressed = 3;
+  // What is doing the suppressing.
+  IdleSuppressor suppressor = 4;
+  // Whether a fullscreen window is on the active output.
+  bool fullscreen = 5;
+  // Name of the fullscreen window, if any.
+  string fullscreen_title = 6;
+}

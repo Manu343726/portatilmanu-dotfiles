@@ -29,12 +29,39 @@ The i3 config runs `exec_always setxkbmap -layout us,es -option grp:alt_shift_to
 
 ## Backlight
 
-The keyboard backlight is **not** driven through `/sys/class/leds/asus::kbd_backlight`,
-because that LED never exists on this machine.
+The keyboard backlight is controlled by the dotfilesd `kbdbacklight` plugin
+(`~/.config/dotfilesd/plugins/kbdbacklight`). It has two paths:
 
-### Symptom
+- **sysfs (preferred).** On the current kernel (`6.12.117-1-MANJARO`) hid-asus
+  probes the keyboard correctly and exposes
+  `/sys/class/leds/asus::kbd_backlight` (`brightness`, `max_brightness` = 3,
+  `device` symlink to the N-KEY HID collection `0003:0B05:19B6.0004`). The
+  plugin writes the brightness level there.
+- **HID feature reports (fallback).** On earlier 6.12.y kernels hid-asus failed
+  the probe and the LED class device did not exist. In that case the plugin
+  discovers the N-KEY keyboard collection dynamically under
+  `/sys/bus/hid/devices/0003:0B05:19B6.*` (bound to the `asus` driver; chosen
+  via the LED's `device` symlink when present, otherwise the `input0`
+  keyboard collection, otherwise the first in sorted order — HID minor numbers
+  change across boots), opens its `/dev/hidrawN` node, and replays the driver's
+  init sequence before every level change.
 
-`hid-asus` fails to register it at every boot:
+Quick health check:
+
+```sh
+dotfilesctl kbdbacklight get-state
+```
+
+On the current kernel this should report
+`driver: BACKLIGHT_DRIVER_SYSFS (/sys/class/leds/asus::kbd_backlight)`.
+`BACKLIGHT_DRIVER_HID` means the LED was absent or unwritable and the hidraw
+fallback is in use; `BACKLIGHT_DRIVER_UNAVAILABLE` reports the real error in
+`driver_detail` (typically a missing udev rule / permission).
+
+### Driver history and why the HID fallback replays init
+
+When the plugin was first written, `asus::kbd_backlight` did not exist on this
+machine: `hid-asus` failed to register it at every boot:
 
 ```
 asus 0003:0B05:19B6.0002: Fixing up Asus N-Key report descriptor
@@ -43,15 +70,13 @@ asus 0003:0B05:19B6.0002: Asus failed to request functions: -75
 asus 0003:0B05:19B6.0002: Failed to initialize backlight.
 ```
 
-and `asusd` reports the same thing from userspace:
+and `asusd` reported the same thing from userspace:
 
 ```
 [ERROR asusd::aura_types] Keyboard backlight error: MissingFunction("KeyboardLed:new(), asus::kbd_backlight not found")
 ```
 
-### Cause
-
-Two independent things collide.
+Two independent things collided on those kernels.
 
 **1. The probe fails.** `asus_use_hid_led_dmi_ids` in
 `drivers/platform/x86/asus-wmi-leds-ids.h` matches `DMI_PRODUCT_FAMILY = "ROG Flow"`, so
@@ -94,16 +119,19 @@ hid-asus labels `0x5d` and `0x5e` *"The LED endpoint is initialised in two HID"*
 brightness report is **silently ignored while they stay dormant**. So the `-EOVERFLOW` does
 not merely cost us a sysfs file — it leaves the keyboard's LED endpoints uninitialised for
 the whole session. That is why writing `5a ba c5 c4 <level>` on its own does nothing, and it
-is the thing the workaround below actually has to work around.
+is what the HID fallback has to work around by replaying the three handshakes (`0x5a`,
+`0x5d`, `0x5e` with payload `"ASUS Tech.Inc.\0"`) before the brightness report.
 
-This is fixed upstream by Antheas Kapenekakis' series *"HID: asus: Fix ASUS ROG Laptop's
+This was fixed upstream by Antheas Kapenekakis' series *"HID: asus: Fix ASUS ROG Laptop's
 Keyboard backlight handling"* (v11, Jan 2026), which moves backlight handling under
-`asus-wmi`/`asus_hid` and deletes `asus-wmi-leds-ids.h`. It is in `master` (7.x) but not in
-the 6.12 LTS this machine runs.
+`asus-wmi`/`asus_hid` and deletes `asus-wmi-leds-ids.h`. It is in `master` (7.x); the
+current 6.12.117 Manjaro kernel now probes successfully and exposes the LED class device,
+so the plugin takes the sysfs path. The HID fallback and init replay remain for kernels
+where the LED is absent.
 
 ### The keys themselves are fine
 
-The N-KEY HID device still advertises `KEY_KBDILLUMTOGGLE`, `KEY_KBDILLUMUP` and
+The N-KEY HID device advertises `KEY_KBDILLUMTOGGLE`, `KEY_KBDILLUMUP` and
 `KEY_KBDILLUMDOWN`, and X maps them to:
 
 | evdev code | X keycode | keysym |
@@ -112,71 +140,137 @@ The N-KEY HID device still advertises `KEY_KBDILLUMTOGGLE`, `KEY_KBDILLUMUP` and
 | 229 | 237 | `XF86KbdBrightnessDown` |
 | 230 | 238 | `XF86KbdBrightnessUp` |
 
-So the events arrive in X; there is simply nothing underneath to act on. Verified by
-temporarily binding all three keysyms to a logger — 24 events landed in `~/.kbdhit.log`
-from a handful of presses, so no extra `xbindkeys`/`libinput` layer is needed and the keys
-were never the problem.
+These are **Fn+F2** (down) and **Fn+F3** (up) on this model, not the usual F5/F6;
+toggle emits `XF86KbdLightOnOff`. The events arrive in X and no extra
+`xbindkeys`/`libinput` layer is needed.
 
-Note these are **Fn+F2** (down) and **Fn+F3** (up) on this model, not the usual F5/F6.
+### Plugin commands, state and configuration
 
-### Workaround
-
-`~/.local/bin/kbd-backlight` replays the init sequence the driver never reached, then writes
-the brightness report:
+The `kbdbacklight` plugin replaced the old `~/.local/bin/kbd-backlight` script
+(now deleted). It is bound in `~/.i3/config`:
 
 ```
-5a 41 53 55 53 20 54 65 63 68 2e 49 6e 63 2e 00   handshake, keyboard endpoint
-5d 41 53 55 53 20 54 65 63 68 2e 49 6e 63 2e 00   handshake, LED endpoint 1
-5e 41 53 55 53 20 54 65 63 68 2e 49 6e 63 2e 00   handshake, LED endpoint 2
-5a ba c5 c4 <level>                                  # level 0-3
+bindsym XF86KbdBrightnessUp   exec --no-startup-id dotfilesctl kbdbacklight step-level --delta=1
+bindsym XF86KbdBrightnessDown exec --no-startup-id dotfilesctl kbdbacklight step-level --delta=-1
+bindsym XF86KbdLightOnOff     exec --no-startup-id dotfilesctl kbdbacklight toggle
 ```
 
-All four are `HIDIOCSFEATURE` on the same hidraw node. The handshake payload is the ASCII
-string `"ASUS Tech.Inc."`. The three handshakes are idempotent and cost three USB control
-transfers, so they are re-sent on every invocation rather than cached — the keyboard can be
-reset independently of the host (unplug, `hid_asus` reload) and re-initialising is cheaper
-than tracking that.
+Commands:
 
-`kbd-backlight -v <cmd>` traces every report on stderr.
+| Command | Purpose |
+|---------|---------|
+| `dotfilesctl kbdbacklight get-state` | Level, max level, active driver + detail, restore level, auto-dim state and timeout. |
+| `dotfilesctl kbdbacklight set-level --level N` | Absolute level (0–3); clamped. `--keep-restore` preserves the dim-restore level. |
+| `dotfilesctl kbdbacklight step-level --delta N` | Relative change; from 0 any positive step goes to 1. `--keep-restore` as above. |
+| `dotfilesctl kbdbacklight toggle` | Switch between current level and off (restores the saved level when turning on). |
+| `dotfilesctl kbdbacklight get-config` | Auto-dim settings and config path. |
+| `dotfilesctl kbdbacklight set-config --config.timeout-seconds=... --config.enabled=... --config.respect-fullscreen=...` | Replace the whole auto-dim config (proto3 semantics: send every field). |
 
-It resolves the node through the driver symlink
-(`/sys/bus/hid/drivers/asus/0003:0B05:19B6.0002/hidraw/hidrawN`), so it always picks the
-collection that owns the LED endpoint and not the media-key/keyboard/mouse interfaces.
+On Plasma, brightness keys are not routed through this plugin: PowerDevil
+hands the change to UPower, which writes the same sysfs LED via `hid-asus`
+(or `asusctl` writes it directly). On i3 the plugin does the writing. The
+plugin therefore syncs its cached level from `/sys/class/leds/asus::kbd_backlight/brightness`
+at the start of `step-level`, `toggle`, `get-state` and before deciding to
+auto-dim: an external non-zero change while not dimmed becomes both the current
+level and the restore level (persisted to `.level`). An external change to 0 is
+ambiguous (user off or dimmed), so the restore level is preserved.
 
-Commands: `up`, `down`, `toggle`, `on`, `off`, `set N`, `get`, `restore`. `up` from 0 goes
-to 1 instead of staying dark, and both ends clamp at 0/3. The level is cached in
-`~/.local/state/asus-kbd-backlight` so it survives i3 reloads and reboots.
-Bound in `~/.i3/config` to `XF86KbdBrightnessUp` / `XF86KbdBrightnessDown` /
-`XF86KbdLightOnOff`.
+Auto-dim subscribes to the `idle` plugin's `Watch` stream and turns the
+backlight off after the configured inactivity timeout; a fullscreen window
+suppresses dimming when `respect_fullscreen` is true. The restore level is
+kept separate from the current level, so dimming to 0 never overwrites the
+user's chosen brightness.
 
-`restore` exists as a suspend hook but nothing calls it: the kernel's own
-`asus_resume()` was already a no-op here, because `drvdata->kbd_backlight` was NULL.
+- Config file: `~/.config/dotfilesd/kbdbacklight.json` (`timeout_seconds`
+  default 300, minimum 60 or 0 to disable; `enabled`; `respect_fullscreen`).
+- Persisted restore level: `~/.config/dotfilesd/kbdbacklight.json.level`.
+- On startup the plugin initializes `level` (and `restore` if > 0) from
+  `/sys/class/leds/asus::kbd_backlight/brightness` when sysfs is available —
+  systemd-backlight's restored hardware value is authoritative. Without sysfs
+  it keeps the defaults (`level=1`, `restore=1`).
 
 ### Required udev rule
 
-`/dev/hidraw1` is `crw------- root root`, so the seat user cannot open it unprivileged.
-Install once:
+The sysfs `brightness` attribute is `root:root 0644` and the hidraw node is
+`root:root 0600`, so the seat user cannot write them unprivileged. The installed
+`/etc/udev/rules.d/99-asus-kbd-backlight.rules` covers both paths:
 
 ```sh
 sudo tee /etc/udev/rules.d/99-asus-kbd-backlight.rules <<'EOF'
-# .docs/keyboard.md -- seat access to the ROG Flow X13 keyboard LED endpoint.
-# hid-asus never registers asus::kbd_backlight here, so kbd-backlight writes
-# feature report 0x5a on the hidraw node directly.
-SUBSYSTEM=="hidraw", KERNELS=="0003:0B05:19B6.0002", MODE="0660", TAG+="uaccess"
+# .docs/keyboard.md -- access to the ROG Flow X13 keyboard backlight.
+# Preferred path: kernel LED class asus::kbd_backlight (hid-asus registers it
+# on this kernel). Fallback: hidraw feature reports on the N-KEY collection;
+# the HID minor number changes across boots, hence the wildcard.
+# MODE/GROUP only affect device nodes, so the sysfs brightness attribute is
+# chgrp/chmod'ed explicitly for the wheel group.
+SUBSYSTEM=="leds", KERNEL=="asus::kbd_backlight", RUN+="/usr/bin/chgrp wheel /sys/class/leds/asus::kbd_backlight/brightness", RUN+="/usr/bin/chmod 0660 /sys/class/leds/asus::kbd_backlight/brightness"
+SUBSYSTEM=="hidraw", KERNELS=="0003:0B05:19B6.*", MODE="0660", GROUP="wheel"
 EOF
 
-sudo udevadm control --reload
-sudo udevadm trigger --subsystem-match=hidraw
+sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-The trigger is only needed to apply the rule to the already-present node; on the next boot
-udev creates the node and applies the rule by itself.
+`MODE`/`GROUP` only apply to device nodes under `/dev`, and the LED class
+device has no `/dev` node — so the leds rule uses `RUN+=` to `chgrp wheel` and
+`chmod 0660` the sysfs `brightness` attribute itself. The hidraw wildcard is
+required because HID minor numbers are assigned dynamically at boot and change
+across USB rebinds (e.g. `.0004` became `.024E` after a rebind). `GROUP="wheel"`
+is deliberate: the user is already in `wheel`, so no `usermod` and no new
+privilege. The trigger applies the rule to already-present nodes; on the next
+boot udev applies it when the nodes appear. Re-run the trigger after editing the
+rule; if the plugin is running without permission to the LED or hidraw node,
+reload it with `dotfilesctl plugin unload kbdbacklight` and
+`dotfilesctl plugin load kbdbacklight`.
 
-### If a newer kernel is adopted
-
-Drop `~/.local/bin/kbd-backlight`, the i3 bindings and the udev rule once the running
-kernel exposes the backlight again — check with:
+### Debugging
 
 ```sh
-ls /sys/class/leds/asus::kbd_backlight
+# Does the kernel expose the LED, and what does it read?
+ls -l /sys/class/leds/asus::kbd_backlight/
+cat /sys/class/leds/asus::kbd_backlight/brightness
+
+# Which N-KEY collections are bound to asus, and where is their hidraw node?
+for d in /sys/bus/hid/devices/0003:0B05:19B6.*; do
+  echo "$d: $(cat "$d/uevent" | grep HID_PHYS) $(ls "$d/hidraw" 2>/dev/null)"
+done
+
+# Plugin's view of driver, level and auto-dim:
+dotfilesctl kbdbacklight get-state
 ```
+
+### Troubleshooting: brightness changes but the physical backlight stays dark
+
+Symptoms:
+
+- Plasma's brightness OSD / Fn keys appear to work, and
+  `/sys/class/leds/asus::kbd_backlight/brightness` (and `get-state`'s `level`)
+  changes, but the physical keyboard backlight stays dark.
+- Typically after suspend, unplugging a dock/KVM, or the laptop sitting
+  lid-closed: `asusd` has left the **Aura keyboard power state** disabled, so
+  the firmware keeps the LED off regardless of the kernel's brightness value.
+
+Checks:
+
+```sh
+asusctl leds get
+cat /etc/asusd/aura_19b6.ron
+busctl --system get-property xyz.ljones.Asusd /xyz/ljones/aura/19b6_2_3 xyz.ljones.Aura LedPower
+```
+
+In `/etc/asusd/aura_19b6.ron`, the keyboard entry under `enabled.states` should
+have `boot: true`, `awake: true`, `sleep: true`, `shutdown: true` and
+`brightness: High`. If the states are all `false` (or brightness `Off`), that is
+the cause — not a broken key binding, plugin or permission rule.
+
+Fix:
+
+```sh
+asusctl aura power keyboard --boot --awake --sleep --shutdown
+asusctl leds set high
+```
+
+After that the keys work again. Both control paths drive the same sysfs LED:
+on Plasma, PowerDevil → UPower → kernel `hid-asus` → sysfs directly; on i3 the
+`kbdbacklight` plugin writes sysfs (and now syncs its cached level from sysfs
+before stepping/toggling/reading and before auto-dim, so Plasma or `asusctl`
+changes are not clobbered).
