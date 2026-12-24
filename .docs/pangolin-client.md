@@ -199,6 +199,63 @@ sudo systemctl enable --now pangolin-client
   (set by the olm config), which is what keeps private names resolving. Do **not** re-add a fixed
   `ipv4.dns` (a hard-coded Pi-hole would be stale on any other network; the DHCP already hands it
   out at home).
+- **The boot-time deadlock was fixed on 2026-12-24 (the missing login manager and dead DNS).**
+  If the machine powers off while the client is up, `/etc/NetworkManager/conf.d/olm-dns.conf` is left
+  behind and NetworkManager reads it on the next boot *before* the client runs; `resolv.conf` then
+  points at `100.96.128.1:53`, where nothing is listening. `pangolin-client.service` cannot resolve
+  `pangolin.manu343726.com` and crash-loops, which keeps DNS dead. That boot LightDM's slick-greeter
+  connected in `+1.98s` but did not show the greeter until `+64.84s` (601
+  `lightdm_layout_get_name` criticals in the old log, and portal activations failing without
+  `DISPLAY`); the user had to log in on `tty2` and set `1.1.1.1` by hand. After the stale config is
+  removed, the greeter showed in `+2.77s` with zero criticals. Two layers now prevent it:
+  - `/usr/local/sbin/pangolin-clear-stale-dns.sh` (root, 0755) removes the override if present and
+    reloads NetworkManager only when it is already running:
+    ```sh
+    #!/bin/sh
+    set -eu
+    conf=/etc/NetworkManager/conf.d/olm-dns.conf
+    [ -e "$conf" ] || exit 0
+    rm -f "$conf"
+    if systemctl is-active --quiet NetworkManager.service 2>/dev/null; then
+        nmcli general reload >/dev/null 2>&1 || \
+            systemctl reload NetworkManager.service >/dev/null 2>&1 || true
+    fi
+    logger -t pangolin-dns-cleanup "removed stale $conf and reloaded NetworkManager" 2>/dev/null || true
+    exit 0
+    ```
+  - `/usr/local/sbin/pangolin-clear-stale-dns.sh` is run by:
+    - `pangolin-client.service` as `ExecStartPre=-...` (a crash/restart clears the stale override
+      and reloads NM before the CLI resolves its API) and `ExecStopPost=-...` (a clean stop hands
+      DNS back to NetworkManager immediately). Keep both lines alongside the existing
+      `ExecStartPre=-/etc/NetworkManager/dispatcher.d/50-homelab-lan-route`.
+    - `/etc/systemd/system/pangolin-dns-cleanup.service`: a oneshot unit
+      (`DefaultDependencies=no`, `After=local-fs.target`, `Before=NetworkManager.service
+      network-pre.target`, `ConditionPathExists=/etc/NetworkManager/conf.d/olm-dns.conf`,
+      `WantedBy=sysinit.target`) run before NetworkManager reads its config on boot. Install and
+      enable it:
+      ```ini
+      [Unit]
+      Description=Clear stale Pangolin DNS override before NetworkManager
+      Documentation=file:///etc/systemd/system/pangolin-client.service
+      DefaultDependencies=no
+      After=local-fs.target
+      Before=NetworkManager.service network-pre.target
+      ConditionPathExists=/etc/NetworkManager/conf.d/olm-dns.conf
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/pangolin-clear-stale-dns.sh
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=sysinit.target
+      ```
+      Then `systemctl daemon-reload && systemctl enable pangolin-dns-cleanup.service`.
+  Verify with `systemctl stop pangolin-client` (the conf disappears, `resolv.conf` falls back to
+  DHCP DNS and `getent hosts example.com` works), `systemctl start pangolin-client` (the conf
+  returns, private names resolve via `100.96.128.x`, `/etc/resolv.conf` is `100.96.128.1`), and
+  `systemctl is-enabled pangolin-dns-cleanup.service`. Do not start
+  `pangolin-dns-cleanup.service` by hand while Pangolin is up.
 
 - **The server-side counterpart was FIXED on 2026-10-14 — do not re-diagnose it from the laptop.**
   Until then the site connected as `Relay`/`Disconnected` and private resources (Vaultwarden) were
@@ -237,8 +294,9 @@ sudo systemctl enable --now pangolin-client
 
 ```sh
 systemctl is-enabled --quiet pangolin-client && systemctl is-active pangolin-client
-journalctl -u pangolin-client -b | grep 'UpstreamDNS is statically configured'   # 192.168.0.30:53 1.1.1.1:53
-systemctl show -p ExecStart --value pangolin-client          # … --upstream-dns 192.168.0.30 --upstream-dns 1.1.1.1
+journalctl -u pangolin-client -b | grep 'UpstreamDNS is statically configured'   # 192.168.0.30:53 8.8.8.8:53
+systemctl show -p ExecStart --value pangolin-client          # … --upstream-dns 192.168.0.30 --upstream-dns 8.8.8.8
+systemctl is-enabled pangolin-dns-cleanup.service            # enabled (clears stale olm-dns.conf before NM on boot)
 pangolin status                                              # Connected, site homelab — CONNECTION: Local
 getent hosts test.manu343726.com                             # 192.168.0.30 (Pi-hole split-brain)
 getent hosts passwords.manu343726.com                        # 100.96.128.9 (private, via tunnel)
