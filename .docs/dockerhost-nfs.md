@@ -24,7 +24,7 @@ NASes, reached over ZeroTier from both the laptop and these VMs:
 | Server | ZeroTier | Old-home LAN (dead) |
 |---|---|---|
 | TrueNAS (VM 100, media) | `172.25.225.161` | `192.168.100.3` |
-| Synology (`volume1`) | `172.25.106.32` | `192.168.100.112` |
+| Synology (`volume1`) | `10.161.25.51` | `192.168.100.112` |
 
 Mounts use **systemd `.mount` units** (not fstab/automount) so they can be
 mounted/unmounted on demand with `systemctl`, and are enabled to mount at boot.
@@ -57,7 +57,7 @@ Wants=network-online.target
 TimeoutSec=60
 
 [Mount]
-What=172.25.106.32:/volume1
+What=10.161.25.51:/volume1
 Where=/mnt/synology
 Type=nfs
 Options=rw,nolock

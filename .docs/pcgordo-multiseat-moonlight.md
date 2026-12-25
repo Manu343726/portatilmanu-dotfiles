@@ -70,7 +70,7 @@ Dashboard: `http://pcgordo:9550` (`ApiPort`). `MaxSeats` defaults to 4.
 | CPU / RAM | Ryzen 9 9900X (24 threads) / 61.7 GB — ample |
 | dGPU | **NVIDIA RTX 5080**, driver **591.86** → `nvenc` (NVENC was live: 1 encode session, ~44 fps) |
 | iGPU | **AMD Radeon Graphics** (integrated, Ryzen) — see *Gotchas specific to PCGORDO* |
-| Addresses | Ethernet `192.168.0.29/24`, ZeroTier `172.25.209.143` |
+| Addresses | Ethernet `192.168.0.29/24`, ZeroTier `10.161.25.2` |
 | Existing streaming | **Apollo 0.4.6** in `C:\Program Files\Apollo`, service `ApolloService` = Running. `C:\Program Files\Sunshine` is an empty leftover (no exe) |
 | Virtual display | **SudoMaker Virtual Display Adapter 1.10.9.289 already installed** (shipped by Apollo; SudoVDA is the same driver family) |
 | Remote Desktop | `TermService` = Running, but **RDP is disabled**: `fDenyTSConnections=1`, no 3389 listener, firewall rules off, **no RDPWrap** |
@@ -95,7 +95,7 @@ machine**, or remotely through RustDesk, which can answer UAC.
 From the portátil, WSL is still the right place to *read* things and to copy files:
 
 ```sh
-ssh pcgordo-wsl                     # 172.25.209.143:2222, user manu343726
+ssh pcgordo-wsl                     # 10.161.25.2:2222, user manu343726
 scp file.ps1 pcgordo-wsl:/mnt/c/Users/Manu3/
 ```
 
@@ -218,28 +218,28 @@ Confirm:
 ### 6. Connect from the portátil
 
 Add the host **manually** as `<pcgordo-ip>:48100` for seat 0 — `192.168.0.29:48100` on the LAN,
-`172.25.209.143:48100` over ZeroTier. Automatic discovery does not cross the tunnel; see
+`10.161.25.2:48100` over ZeroTier. Automatic discovery does not cross the tunnel; see
 *Streaming over ZeroTier* below. Pair as usual.
 
 ## Streaming over ZeroTier
 
-The portátil reaches PCGORDO over **ZeroTier** (`172.25.209.143`, node `b6079f73c67c6a35`), not the
-LAN. Measured on 2026-10-14: 0 % loss, RTT min/avg/max = 2.2/6.7/11.6 ms, path `dev ztyxa6ggpt`
+The portátil reaches PCGORDO over **ZeroTier** (`10.161.25.2`, network `4c0878bbe8bcfd51`), not the
+LAN. Measured on 2026-10-14: 0 % loss, RTT min/avg/max = 2.2/6.7/11.6 ms, path `dev zt67qmirvz`
 (the portátil's ZeroTier interface). That is fine for streaming, and the existing Apollo stream over
 the same tunnel is the proof.
 
 Useful check — direct vs relayed path (a relayed path is what makes streaming feel bad):
 
 ```sh
-sudo zerotier-cli peers | grep b6079f73c67c6a35     # "LEAF" = direct, otherwise relayed
+sudo zerotier-cli peers | grep 4c0878bbe8bcfd51     # "LEAF" = direct, otherwise relayed
 ```
 
 Four things change because the client is on ZeroTier:
 
 1. **No host discovery.** Moonlight's auto-discovery is LAN UDP broadcast; it does not cross
-   ZeroTier. Enter the seat by hand as `172.25.209.143:48100` (and `:48130`, `:48160` for further
+   ZeroTier. Enter the seat by hand as `10.161.25.2:48100` (and `:48130`, `:48160` for further
    seats). MoonlightVibe's seat auto-discovery reads the MultiSeat dashboard over HTTP, so it would
-   need `http://172.25.209.143:9550` reachable — **do not expose that port** (see *Security*); add
+   need `http://10.161.25.2:9550` reachable — **do not expose that port** (see *Security*); add
    the host manually instead.
 
 2. **Firewall profile mismatch — the one trap that fails silently.** On PCGORDO the **ZeroTier
@@ -276,7 +276,7 @@ Four things change because the client is on ZeroTier:
    inbound RDP rule (its sessions are loopback). Confirm from the portátil:
 
    ```sh
-   nc -z -w 3 172.25.209.143 3389 && echo "OPEN — fix this" || echo "closed (good)"
+   nc -z -w 3 10.161.25.2 3389 && echo "OPEN — fix this" || echo "closed (good)"
    ```
 
 ## Configuration on this host
@@ -356,7 +356,7 @@ Notes:
 
 - The installer **disables NLA on the RDP listener** and suppresses mstsc warnings by machine
   policy. **This outlives an uninstall.**
-- PCGORDO is reachable on **ZeroTier (`172.25.209.143`)** as well as the LAN (`192.168.0.29`), and
+- PCGORDO is reachable on **ZeroTier (`10.161.25.2`)** as well as the LAN (`192.168.0.29`), and
   the ZeroTier adapter is a **`Public`**-profile network. Keep **3389 closed** on both: MultiSeat
   needs no inbound rule at all (loopback is not filtered), so do not create one, and check that no
   existing rule opens it after the prerequisites script runs. (The existing `Apollo` rules are

@@ -35,7 +35,7 @@ writeback to the Synology (see *Backups are working again* below).
   │ nodeid 1         │              │ nodeid 2                 │
   │ 192.168.100.2    │  ✗ dead L2   │ 192.168.100.5 (legacy)   │
   │                  │              │ 192.168.0.240 (real LAN) │
-  │ ZT 172.25.53.62  │◄────ZT──────►│ ZT 172.25.211.19         │
+  │ ZT 172.25.53.62  │◄────ZT──────►│ ZT 10.161.25.198         │
   │ VM 100 TrueNAS   │              │ VM 102 DockerHost        │
   └──────────────────┘              │ VM 104 homeassistant     │
    192.168.100.0/24                  │ VM 106 DockerHost2       │
@@ -71,12 +71,12 @@ ZeroTier.
 | Cluster nodeid | 2 |
 | Legacy LAN IP | `192.168.100.5/24` (vmbr0, `eno1`) — kept, corosync still binds it |
 | Real LAN IP | `192.168.0.240/24` — added 2026-09-27 |
-| ZeroTier IP | `172.25.211.19` (node `3d3064796f`) |
+| ZeroTier IP | `10.161.25.198` (node `3d3064796f`) |
 | CPU | AMD Ryzen 9 6900HX, 16 threads |
 | RAM | 29 GB |
 | Disk | 500 GB NVMe (Samsung SSD 970 EVO Plus) |
 | Extra NIC | `wlp3s0` MediaTek MT7921K WiFi 6E, **DOWN / unconfigured** |
-| SSH | `ssh ServerNoTanGordo` → `root@172.25.211.19`, or `root@192.168.0.240` |
+| SSH | `ssh ServerNoTanGordo` → `root@10.161.25.198`, or `root@192.168.0.240` |
 
 ## VMs
 
@@ -84,7 +84,7 @@ ZeroTier.
 |---|---|---|---|---|---|---|---|---|
 | 100 | **TrueNAS** | servergordo | 2 GB | 32 GB boot + 3× 8 TB raw passthrough | `BC:24:11:EA:1A:90` | — (old-home only) | `172.25.225.161` | ✅ |
 | 102 | **DockerHost** | servernotangordo | 20 GB | 272 GB | `BC:24:11:FF:EE:4D` | **`192.168.0.225`** (DHCP) | `172.25.10.159` | ✅ |
-| 104 | **homeassistant** | servernotangordo | 4 GB | 32 GB | `02:FF:F5:50:70:6C` | `192.168.0.41` | `172.25.219.62` | ✅ |
+| 104 | **homeassistant** | servernotangordo | 4 GB | 32 GB | `02:FF:F5:50:70:6C` | `192.168.0.41` | `10.161.25.23` | ✅ |
 | 106 | **DockerHost2** | servernotangordo | 4 GB | 128 GB | `BC:24:11:7B:65:99` | `192.168.0.252` (last seen) | `172.25.223.123` | ✅ |
 | 108 | **homelab** | servernotangordo | 10 GB | 100 GB | `BC:24:11:C8:84:8A` | **`192.168.0.30`** (fija desde 2026-10-15) | — | ✅ |
 
@@ -133,11 +133,11 @@ Identical `storage.cfg` on both nodes (it is cluster-wide config):
 |---|---|---|---|
 | `local` | dir | active | `/var/lib/vz` |
 | `local-lvm` | lvmthin | active | thinpool `data` on vg `pve` |
-| `casa_nas_backups` | nfs | **active** | server `172.25.106.32` (Synology over ZeroTier), export `/volume1/Backups` |
+| `casa_nas_backups` | nfs | **active** | server `10.161.25.51` (Synology over ZeroTier), export `/volume1/Backups` |
 | `pve2` | lvm | active on both | `nodes servergordo`, `shared 0` |
 
 `casa_nas_backups` was repointed from the dead `192.168.100.112` to the Synology's
-ZeroTier address `172.25.106.32`. It now reports **active**, 67.76 % used
+ZeroTier address `10.161.25.51`. It now reports **active**, 67.76 % used
 (2.6 TB of 3.84 TB). Note it is stored on `servergordo`, so `/var/lib/vz/dump/`
 being empty locally is expected — dumps never land there.
 
@@ -152,14 +152,14 @@ two_node:     1             link_mode: passive
 mcastport:    5405
 bindnetaddr:  172.25.0.0            ← ZeroTier overlay
 ring0_addr:   servergordo      = 172.25.53.62
-ring0_addr:   servernotangordo = 172.25.211.19
+ring0_addr:   servernotangordo = 10.161.25.198
 ```
 
 `/etc/hosts` on both nodes maps the two node names to those same ZeroTier IPs:
 
 ```
 172.25.53.62     servergordo.local servergordo
-172.25.211.19    servernotangordo.local servernotangordo
+10.161.25.198    servernotangordo.local servernotangordo
 ```
 
 This migration **was completed** (it was the outstanding item in earlier revisions
@@ -219,7 +219,7 @@ Installed on both hosts:
 
 - `/usr/local/sbin/wait-for-zerotier.sh` (mode 0755) — polls until the ZeroTier
   interface has a global IPv4, then returns. Resolves the interface by hint
-  (`ztyxa6ggpt`) and falls back to any `zty*` device with a global address.
+  (`zt67qmirvz`) and falls back to any `zty*` device with a global address.
 - `/etc/systemd/system/corosync.service.d/10-zerotier.conf` —
   `Wants=`/`After=zerotier-one.service` **plus**
   `ExecStartPre=/usr/local/sbin/wait-for-zerotier.sh`
@@ -265,7 +265,7 @@ Applied on **both** nodes:
 
 ```
   servergordo       ring0_addr: 172.25.53.62
-  servernotangordo  ring0_addr: 172.25.211.19
+  servernotangordo  ring0_addr: 10.161.25.198
 totem.interface.bindnetaddr: 172.25.0.0
 ```
 
@@ -317,7 +317,7 @@ the ZeroTier gate is written to never hard-fail the boot.
 ```sh
 # reachability over ZeroTier (works across both sites)
 ping -c3 172.25.53.62      # servergordo
-ping -c3 172.25.211.19     # servernotangordo
+ping -c3 10.161.25.198     # servernotangordo
 
 # ssh (ZT is the reliable path; the 192.168.100.x path is not)
 ssh ServerGordo 'pvecm status; qm list'

@@ -8,7 +8,7 @@ migration plan.
 | Directory | Node | Site | ZeroTier |
 |---|---|---|---|
 | `pre-migration-servergordo-20260927-160915/` | `servergordo` (nodeid 1) | old home | `172.25.53.62`, node `cb1503f631` |
-| `pre-migration-servernotangordo-20260927-160917/` | `servernotangordo` (nodeid 2) | new home | `172.25.211.19`, node `76bf1895c4` |
+| `pre-migration-servernotangordo-20260927-160917/` | `servernotangordo` (nodeid 2) | new home | `10.161.25.198`, node `76bf1895c4` |
 
 ## Contents (per node)
 
@@ -76,5 +76,5 @@ on the cluster:
 
 ```sh
 ssh ServerGordo        # root@172.25.53.62
-ssh ServerNoTanGordo   # root@172.25.211.19
+ssh ServerNoTanGordo   # root@10.161.25.198
 ```

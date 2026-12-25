@@ -2,7 +2,7 @@
 
 Mounts three Synology volume shares over ZeroTier at `/mnt/synology/`.
 
-- **Server:** `NAS casa` (Synology DSM) — `172.25.106.32` (ZeroTier, online)
+- **Server:** `NAS casa` (Synology DSM) — `10.161.25.51` (ZeroTier, online)
 - **Exports:** `/volume1/Dropbox`, `/volume1/Backups`, `/volume1/Google Drive`
 - **Local mount points:** `/mnt/synology/{Dropbox,Backups,GoogleDrive}`
 - **fs type:** `nfs` (negotiated as NFSv4.1 here, `vers=4.1`)
@@ -14,9 +14,9 @@ Also exports `/volume1/Descargas` — not mounted (not requested).
 **File:** `/etc/fstab` (system file, outside this repo — recreate on reinstall)
 
 ```
-172.25.106.32:/volume1/Dropbox       /mnt/synology/Dropbox        nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
-172.25.106.32:/volume1/Backups       /mnt/synology/Backups        nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
-172.25.106.32:/volume1/Google\040Drive  /mnt/synology/GoogleDrive  nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
+10.161.25.51:/volume1/Dropbox       /mnt/synology/Dropbox        nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
+10.161.25.51:/volume1/Backups       /mnt/synology/Backups        nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
+10.161.25.51:/volume1/Google\040Drive  /mnt/synology/GoogleDrive  nfs  rw,nolock,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=60,x-systemd.idle-timeout=60  0  0
 ```
 
 The options are the same as the TrueNAS media mount (see `nfs-media.md`):

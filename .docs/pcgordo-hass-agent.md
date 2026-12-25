@@ -59,9 +59,9 @@ four days later, in three separate places:
 
 | setting | was | now |
 |---|---|---|
-| satellite `MqttAddress` | `192.168.100.148` | `172.25.219.62` |
-| client `HassUri` | `http://192.168.100.148:8123` | `http://172.25.219.62:8123` |
-| client `MqttAddress` | `192.168.100.148` | `172.25.219.62` |
+| satellite `MqttAddress` | `192.168.100.148` | `10.161.25.23` |
+| client `HassUri` | `http://192.168.100.148:8123` | `http://10.161.25.23:8123` |
+| client `MqttAddress` | `192.168.100.148` | `10.161.25.23` |
 
 Everything now points at the **ZeroTier** address of the HA VM, not the real
 LAN, precisely because the LAN is what moved. `192.168.0.41` also works if the
@@ -93,7 +93,7 @@ script write its output to a file and read that back instead of capturing stdout
 
 The client config lives under the user's AppData and needs no elevation. Its log
 verb for the REST link is `[HASS_API]`; success looks like
-`[HASS_API] System connected with http://172.25.219.62:8123`.
+`[HASS_API] System connected with http://10.161.25.23:8123`.
 
 ## A second, unrelated HA client: the dotfilesd `pcgordo` plugin
 

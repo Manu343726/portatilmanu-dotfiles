@@ -34,7 +34,7 @@ curl -s -X POST \
   -H "Authorization: Bearer $HA_MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"entity_id": "button.wake_on_lan_bc_fc_e7_b2_e1_f5"}' \
-  "http://172.25.219.62:8123/api/services/button/press"
+  "http://10.161.25.23:8123/api/services/button/press"
 ```
 
 ## Notes

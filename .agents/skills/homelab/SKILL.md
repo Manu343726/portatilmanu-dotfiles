@@ -48,7 +48,7 @@ source, not this summary. If the VM is unreachable, the same files are in the es
 
 | | |
 |---|---|
-| VM 108 | `ssh Homelab` — `192.168.0.30` on the real LAN at home, `172.25.73.178` over ZeroTier. Its `~` **is** the repository root: `~/docker-compose-services/<stack>/`, `~/tools/`, `~/AGENTS.md`. |
+| VM 108 | `ssh Homelab` — `192.168.0.30` on the real LAN at home, `10.161.25.6` over ZeroTier. Its `~` **is** the repository root: `~/docker-compose-services/<stack>/`, `~/tools/`, `~/AGENTS.md`. |
 | Proxmox host | `ssh ServerNoTanGordo` — the single surviving cluster node (`casa`, single vote). From there, `ssh homelab` reaches the VM. |
 | Docker on the VM | as the VM's user, `docker` is the **rootless** daemon and `docker -c rootful` is the rootful one; as `root`, plain `docker` is the rootful one. Only Pi-hole, the `monitoring-rootful-*` pair and anything needing raw L2 live on the rootful side. |
 | Laptop-side docs | this repo's `.docs/`: `homelab-vm.md`, `proxmox-cluster.md`, `ddns-and-exposure.md`, `dhcp-migration.md`, `pangolin-client.md`, `nas-recovery.md`, `synology-nfs.md`, `forgejo-homelab.md`, `vaultwarden-mcp.md`. |
@@ -57,7 +57,7 @@ source, not this summary. If the VM is unreachable, the same files are in the es
 
 - **ZeroTier is the way in from anywhere, and it must not be broken.** Every remote repair path
   goes through it; a broken ring can still be fixed from there. The NAS is a ZeroTier peer
-  (`172.25.106.32`) — its NFS mounts are `hard`, so a stalled write blocks forever and a clean
+  (`10.161.25.51`) — its NFS mounts are `hard`, so a stalled write blocks forever and a clean
   reboot hangs on the same `sync()` the NFS blocks.
 - **The backup destination is a ZeroTier NFS mount.** Dumps go to `casa_nas_backups`, never to
   the host's `/var/lib/vz/dump/`.

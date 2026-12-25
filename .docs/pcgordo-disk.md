@@ -113,7 +113,7 @@ Battle.net's StarCraft + StarCraft II (31 GB).
 ## Note on `.wslconfig`
 
 PCGORDO's WSL runs in **mirrored networking mode**, which is why `pcgordo-wsl` is reachable at the
-Windows ZeroTier address (`172.25.209.143:2222`) with `sshd` listening inside the distro. Any edit
+Windows ZeroTier address (`10.161.25.2:2222`) with `sshd` listening inside the distro. Any edit
 to `C:\Users\Manu3\.wslconfig` must preserve `networkingMode=mirrored` or SSH access to the WSL side
 disappears.
 

@@ -28,8 +28,8 @@ va por él. Lo que no puede ir por ahí es git (ver *Direcciones*).
   tabla DHCP, pero las reglas apuntan a DockerHost, no a este VM.
   Desde `portatilmanu` puede no responder según el momento: el 2026-10-10 los puertos
   `2222` y `3004` daban *timeout* mientras ZeroTier funcionaba.
-- **ZeroTier `172.25.73.178`** — la vía **durable**. `ssh manu343726@172.25.73.178`
-  entra al host; `ssh://git@172.25.73.178:2222/...` es el remote de git. Preferir ZT para
+- **ZeroTier `10.161.25.6`** — la vía **durable**. `ssh manu343726@10.161.25.6`
+  entra al host; `ssh://git@10.161.25.6:2222/...` es el remote de git. Preferir ZT para
   remotes que deban durar.
 - La web pública va por Pangolin **con su SSO**, y eso tiene una consecuencia para git: un
   cliente git no puede responder un challenge HTML, así que sobre `git.manu343726.com` recibe
@@ -49,7 +49,7 @@ va por él. Lo que no puede ir por ahí es git (ver *Direcciones*).
 ## Operación
 
 ```sh
-ssh manu343726@172.25.73.178          # o: ssh Homelab  (LAN 192.168.0.30)
+ssh manu343726@10.161.25.6          # o: ssh Homelab  (LAN 192.168.0.30)
 cd ~/docker-compose-services/dev/forgejo
 docker compose up -d forgejo          # arranca / recrea con la config actual
 docker compose logs -f forgejo
@@ -101,7 +101,7 @@ Preferido: **push-to-create** (ya habilitado).
 
 ```sh
 git init -b main && git add -A && git commit -m "initial commit"
-git remote add origin ssh://git@172.25.73.178:2222/manu343726/<repo>.git
+git remote add origin ssh://git@10.161.25.6:2222/manu343726/<repo>.git
 git push -u origin main        # lo crea si no existe
 ```
 

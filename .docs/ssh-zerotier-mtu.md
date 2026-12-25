@@ -13,7 +13,7 @@ the classic signature of **IP fragmentation / packet loss** on large packets.
 
 ## Root cause
 
-ZeroTier creates its virtual interface (`zt*`, here `ztyxa6ggpt`) with an MTU of
+ZeroTier creates its virtual interface (`zt*`, here `zt67qmirvz`) with an MTU of
 **2800** by default. The physical links underneath (Ethernet/Wi-Fi, MTU 1500) and
 WSL's PMTU cannot carry that. The SSH key-exchange (KEX) messages are large; when
 sent over an MTU bigger than what the path can fragment correctly, those packets
@@ -27,7 +27,7 @@ is why the host pings fine but SSH stalls.
 `ip route get <host>` shows the ZeroTier link is the path. Check the MTU mismatch:
 
 ```sh
-ip link show ztyxa6ggpt            # mtu 2800  ← too big
+ip link show zt67qmirvz            # mtu 2800  ← too big
 ip link show enp9s0f3u1u4          # mtu 1500  ← physical link
 ```
 
@@ -104,7 +104,7 @@ fi
 Apply to the running interface and install:
 
 ```sh
-sudo ip link set ztyxa6ggpt mtu 1350     # fix the live interface now
+sudo ip link set zt67qmirvz mtu 1350     # fix the live interface now
 sudo tee /etc/udev/rules.d/90-zerotier-mtu.rules >/dev/null <<'EOF'
 SUBSYSTEM=="net", ACTION=="add", KERNEL=="zt*", ATTR{mtu}="1350", RUN+="/usr/local/bin/zt-mtu-fix %k"
 EOF
@@ -160,10 +160,10 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now zt-mtu-fix.timer
 sudo udevadm control --reload
 # verify live (bump MTU back up, re-fire the add event, expect 1350):
-sudo ip link set ztyxa6ggpt mtu 2800
-sudo udevadm trigger --action=add /sys/class/net/ztyxa6ggpt
+sudo ip link set zt67qmirvz mtu 2800
+sudo udevadm trigger --action=add /sys/class/net/zt67qmirvz
 sleep 3
-ip link show ztyxa6ggpt        # should report "mtu 1350"
+ip link show zt67qmirvz        # should report "mtu 1350"
 tail -1 /var/log/zt-mtu-fix.log
 ```
 
@@ -171,7 +171,7 @@ tail -1 /var/log/zt-mtu-fix.log
 
 ```sh
 ssh pcgordo-wsl hostname        # should connect and run the command
-ip link show ztyxa6ggpt         # should report "mtu 1350"
+ip link show zt67qmirvz         # should report "mtu 1350"
 ```
 
 ## Files involved
@@ -183,4 +183,4 @@ ip link show ztyxa6ggpt         # should report "mtu 1350"
 | `/etc/systemd/system/zt-mtu-fix.service` | oneshot service wrapping `zt-mtu-fix` |
 | `/etc/systemd/system/zt-mtu-fix.timer` | **Self-heal** — `OnCalendar=*:0/1` re-caps MTU to 1350 every minute, defeating ZeroTier's late re-zero |
 | `/var/log/zt-mtu-fix.log` | execution log for the fix script |
-| `~/.ssh/config` | `Host pcgordo-wsl` → `172.25.209.143` port `2222`, user `manu343726` |
+| `~/.ssh/config` | `Host pcgordo-wsl` → `10.161.25.2` port `2222`, user `manu343726` |
