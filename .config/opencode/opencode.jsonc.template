@@ -1,145 +1,12 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "dotfilesd": {
-      "type": "local",
-      "command": ["dotfilesctl", "mcp"],
-      "enabled": true,
-      "environment": {
-        "DOTFILESD_MCP_APPS_TIMEOUT": "0"
-      }
-    },
-    "github": {
-      "type": "remote",
-      "url": "https://api.githubcopilot.com/mcp/",
-      "enabled": true,
-      "oauth": false,
-      "headers": {
-        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}",
-        "X-MCP-Toolsets": "context,repos,issues,pull_requests,users"
-      }
-    },
-    "homeassistant": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/homeassistant/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "homelable": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/homelable/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "pangolin": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/pangolin/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "proxmox": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/proxmox/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "portabase": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/portabase/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "playwright": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/playwright/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "grafana": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/grafana/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "prometheus": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/prometheus/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "pihole": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/pihole/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "authentik": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/authentik/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
     "forgejo": {
       "type": "remote",
       "url": "${LITELLM_MCP_URL}/forgejo/mcp",
       "headers": {
         "Authorization": "Bearer ${LITELLM_MCP_KEY}"
       },
-      "enabled": true
-    },
-    "hindsight": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/hindsight/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "vaultwarden": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/vaultwarden/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "homelab": {
-      "type": "remote",
-      "url": "${LITELLM_MCP_URL}/homelab/mcp",
-      "headers": {
-        "Authorization": "Bearer ${LITELLM_MCP_KEY}"
-      },
-      "enabled": true
-    },
-    "dynadot": {
-      "type": "remote",
-      "url": "https://mcp.dynadot.com/mcp",
-      "enabled": true,
-      "oauth": {}
-    },
-    "virtualbox": {
-      "type": "local",
-      "command": ["/home/manu343726/go/bin/mcp-virtualbox"],
       "enabled": true
     }
   },
@@ -173,8 +40,6 @@
       }
     }
   },
-  // OpenCode Quota: tuiCommandDisplay chooses whether native TUI command output appears in the session transcript or a local popup dialog.
-  // OpenCode Quota: loads the server plugin for slash commands and quota checks.
   "plugin": [
     "@slkiser/opencode-quota@latest"
   ]
