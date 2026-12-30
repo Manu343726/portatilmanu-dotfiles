@@ -3,6 +3,53 @@
 Battery-critical behavior is handled by **UPower** (not logind), lid and
 power-key actions are handled by **logind**, and **TLP** owns the power profile.
 
+## Hibernation
+
+Hibernation works (swap 16.4G > RAM, `resume=UUID=…` in cmdline matching
+`/sys/power/resume`, `resume` mkinitcpio hook, `CanHibernate=yes`), but it
+failed whenever the **rclone FUSE mount** `/mnt/mac-stash` was active: the
+kernel aborted freezing with `1 tasks refusing to freeze` (`kded6` in
+`fuse_lookup`) → `Failed to put system to sleep … Device or resource busy`.
+That affects all three triggers (critical battery via UPower, hibernate button,
+lid close on battery): they request hibernate correctly, then it rolls back.
+
+**Fix — system unit `/etc/systemd/system/mac-stash-sleep.service`** (stops the
+rclone user unit before sleep and restarts it on wake):
+
+```ini
+[Unit]
+Description=Unmount mac-stash rclone FUSE mount before sleep
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl --user -M manu343726@.host stop mac-stash.service
+ExecStop=/usr/bin/systemctl --user -M manu343726@.host start mac-stash.service
+
+[Install]
+WantedBy=sleep.target
+```
+
+Enable with `systemctl enable mac-stash-sleep.service`; test with
+`systemctl start mac-stash-sleep.service` (unmounts) and
+`systemctl stop mac-stash-sleep.service` (remounts).
+
+**Who handles the lid/button nowadays:** in the Plasma/Wayland session
+**PowerDevil** holds a `block` inhibitor on `handle-lid-switch` and
+`handle-hibernate-key` (`systemd-inhibit --list`) and calls logind's
+`Hibernate` itself; `xfce4-power-manager` is not running. `~/.config/powerdevilrc`
+has `[Battery] LidAction=2` (hibernate) and `[AC] LidAction=0` (ignore), matching
+the logind policy. Also note `/etc/systemd/logind.conf.d/99-lid-external-power.conf`
+must keep its `[Login]` section header or logind ignores the drop-in.
+
+**Probe:**
+```sh
+grep -iE 'Freezing|Failed to put system to sleep' <(journalctl -b -3 --no-pager)
+findmnt -t fuse.rclone /mnt/mac-stash
+```
+
 ## Critical battery → hibernate
 
 When the battery hits the critical-action threshold, the machine hibernates
@@ -59,11 +106,11 @@ lid close while docked (docking station, or more than one display connected)
 is inert too. logind's precedence is: docked/external-display first, then
 external power, then the plain `HandleLidSwitch` battery case.
 
-**Note:** xfce4-power-manager is running but defers to logind
-(`/xfce4-power-manager/logind-handle-lid-switch = true`), so it is **not** the
-component acting on the lid. The journal shows `systemd-logind: Lid closed.`
-followed by `Suspending...` as the authoritative actor. Do not "fix" this in
-xfce4-power-manager.
+**Note:** in the Plasma/Wayland session **KDE PowerDevil** (`org_kde_powerdevil`)
+takes a `block` inhibitor on `handle-lid-switch` / `handle-hibernate-key` and
+then asks logind to hibernate; logind's `HandleLidSwitch=` values are still the
+right fallback (and what applies outside Plasma). `xfce4-power-manager` is not
+installed/running in that session — its XML is stale config and not the actor.
 
 To (re)apply after a fresh install:
 ```bash

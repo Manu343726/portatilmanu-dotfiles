@@ -89,6 +89,14 @@ ls /mnt/mac-stash                            # share contents (AudioBookShelf Fo
 - This user unit is **not** versioned in the dotfiles repo (the
   `.config/systemd/user/` path is gitignored) — recreate it from this doc on
   reinstall.
+- **Stop before sleep:** the rclone FUSE mount made hibernation abort with
+  `Device or resource busy` (`kded6` stuck in `fuse_lookup` while the kernel
+  froze tasks). The system unit `/etc/systemd/system/mac-stash-sleep.service`
+  handles it (`Before=sleep.target`, `StopWhenUnneeded=yes`,
+  `WantedBy=sleep.target`): `ExecStart` runs `systemctl --user -M
+  manu343726@.host stop mac-stash.service` and `ExecStop` starts it again on
+  wake. Enable with `systemctl enable mac-stash-sleep.service`. See
+  `.docs/power.md` → *Hibernation*.
 - The same unit + rclone remote are also deployed on the two DockerHost machines
   (`DockerHost` 172.25.10.159, `DockerHost2` 172.25.223.123); see
   `dockerhost-nfs.md` for their NFS mounts. Those VMs sit on the real LAN
